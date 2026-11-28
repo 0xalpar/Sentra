@@ -2,10 +2,10 @@
  * Privacy Lab: an experimental, off-by-default seam for Helius Privacy (Solana Privacy Rings).
  *
  * Status: NOT INTEGRATED. Nothing here talks to Helius. The SDK (@heliuslabs/spr, alpha) builds on
- * @solana/kit 8, while VaultGuard's core uses @solana/web3.js 1 and Anchor; it has not been added.
+ * @solana/kit 8, while Sentra's core uses @solana/web3.js 1 and Anchor; it has not been added.
  * Per the Helius documentation, Privacy Rings hide the asset and amount while sender and recipient
  * stay public, and the documentation does not describe program (PDA) controlled private balances.
- * VaultGuard's PaymentRequest stores recipient, amount and label publicly, so no VaultGuard payment
+ * Sentra's PaymentRequest stores recipient, amount and label publicly, so no Sentra payment
  * is private, and the core payment path must not move to a Ring until a PDA-controlled private
  * escrow is confirmed by Helius.
  *
@@ -30,7 +30,7 @@ export function parsePrivacyLab(env: {flag?: string; network?: string; apiKey?: 
   if (flag === 'devnet' && env.network !== 'devnet') throw new PrivacyLabConfigError('Privacy Lab yalnızca Devnet chain modunda açılabilir.');
   const reasons = [
     'Helius Privacy SDK bu projeye eklenmedi ve hiçbir çağrı yapılmıyor.',
-    'VaultGuard ödeme kayıtları alıcı, tutar ve etiketi herkese açık saklar; ödemeler gizli değildir.',
+    'Sentra ödeme kayıtları alıcı, tutar ve etiketi herkese açık saklar; ödemeler gizli değildir.',
     'Kasa PDA’sının kontrol ettiği gizli bakiye (escrow/CPI) Helius tarafından doğrulanmadı.',
   ];
   return {

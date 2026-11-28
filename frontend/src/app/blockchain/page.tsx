@@ -612,7 +612,7 @@ function ChainOverview() {
           lineHeight: 1.6,
         }}
       >
-        VaultGuard · Solana {chainLabel}
+        Sentra · Solana {chainLabel}
         <br />
         Bu ekran yalnızca blockchain verilerini okur.
         Demo bakiyeler ve blockchain bakiyeleri ayrıdır.

@@ -22,7 +22,7 @@ function systemNotificationsEnabled() {
 function notify(alerts: ChainAlert[]) {
   if (!alerts.length || !systemNotificationsEnabled()) return;
   const shown = alerts.length > MAX_SYSTEM_NOTIFICATIONS
-    ? [{id:'summary', title:'VaultGuard', body:summarize(alerts)}]
+    ? [{id:'summary', title:'Sentra', body:summarize(alerts)}]
     : alerts;
   for (const alert of shown) {
     try {

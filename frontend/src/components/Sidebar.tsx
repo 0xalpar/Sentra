@@ -103,7 +103,7 @@ export default function Sidebar() {
         </div>
 
         <p className="text-[10px] text-muted text-center mt-4">
-          VaultGuard v0.1
+          Sentra v0.1
         </p>
 
       </div>

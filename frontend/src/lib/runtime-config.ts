@@ -1,7 +1,7 @@
 import idl from '../idl/agentvault.json';
 
 /**
- * The one place that reads and validates VaultGuard's runtime configuration.
+ * The one place that reads and validates Sentra's runtime configuration.
  *
  * Browser values (NEXT_PUBLIC_*) are inlined into the client bundle by Next.js, so they must never
  * hold credentials. A private RPC (for example a Helius URL with an api-key) goes in

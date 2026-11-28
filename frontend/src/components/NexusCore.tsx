@@ -431,7 +431,7 @@ export default function NexusCore() {
               className="nexus-pulse"
             />
 
-            {/* VaultGuard monogram */}
+            {/* Sentra monogram */}
             <path
               d="M300 153 L344 263
                  H326 L300 194

@@ -41,6 +41,7 @@ import {
 import { modeLabel } from "../lib/runtime-config";
 
 const environmentLabel = modeLabel();
+const isDemo = environmentLabel === "Demo";
 
 /* ==========================================
    ADAPTIVE ONE 2.0
@@ -235,7 +236,7 @@ function isActive(href: string) {
           />
 
           <h1 className="adaptive-heading">
-            VaultGuard.
+            Sentra.
           </h1>
 
           <p className="adaptive-description">
@@ -305,7 +306,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <Link
             href="/"
             className="adaptive-brand"
-            aria-label="VaultGuard ana sayfa"
+            aria-label="Sentra ana sayfa"
             onClick={closeMenus}
           >
 
@@ -318,7 +319,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <span>
 
               <span className="adaptive-brand-name">
-                VaultGuard.
+                Sentra.
               </span>
 
               <span className="adaptive-brand-edition">
@@ -349,13 +350,13 @@ const legacyPage = !adaptivePages.has(pathname);
               <span>{connection ? connection.name : "Cüzdan ile bağlan"}</span>
             </Link>
 
-            <span className="adaptive-demo-label">
+            {isDemo && <span className="adaptive-demo-label">
 
               <FlaskConical size={17} />
 
               Demo hesabı
 
-            </span>
+            </span>}
 
             <button
               type="button"
@@ -414,7 +415,7 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-description">
 
-              VaultGuard ile paranızı,
+              Sentra ile paranızı,
               dijital asistanlarınızı ve
               güvenlik kurallarınızı
               yönetebilirsiniz.
@@ -423,8 +424,9 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-small">
 
-              Finansal ekranlar demo ortamındadır.
-              Cüzdan sahipliği gerçek mesaj imzasıyla doğrulanabilir; blockchain transferi yapılmaz.
+              {isDemo
+                ? "Finansal ekranlar demo ortamındadır. Cüzdan sahipliği gerçek mesaj imzasıyla doğrulanabilir; blockchain transferi yapılmaz."
+                : `Ekranlar Solana ${environmentLabel} ağındaki gerçek kontrata bağlıdır ve test USDC kullanır.`}
 
             </p>
 
@@ -535,7 +537,7 @@ const legacyPage = !adaptivePages.has(pathname);
                 <span style={{
                   fontWeight: 600,
                 }}>
-                  Demo ortamı
+                  {isDemo ? "Demo ortamı" : `Solana ${environmentLabel}`}
                 </span>
 
               </div>
@@ -549,9 +551,9 @@ const legacyPage = !adaptivePages.has(pathname);
               {preferences.mode ===
                 "professional" && (
                   <p className="adaptive-small">
-                    Hedef ağ: Solana Devnet
+                    Hedef ağ: Solana {isDemo ? "Devnet (demo)" : environmentLabel}
                     <br />
-                    Cüzdan bağlı değil.
+                    {connection ? `Cüzdan bağlı: ${connection.name}` : "Cüzdan bağlı değil."}
                   </p>
                 )}
 
@@ -560,7 +562,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <div className="adaptive-sidebar-footer">
 
               <p className="adaptive-small">
-                VaultGuard © 2026
+                Sentra © 2026
               </p>
 
               <p className="adaptive-small">
@@ -649,8 +651,8 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-small">
 
-              VaultGuard — Adaptive One 2.0
-              · Demo
+              Sentra — Adaptive One 2.0
+              · {environmentLabel}
 
             </p>
 

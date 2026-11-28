@@ -35,7 +35,7 @@ type Snapshot = {
 };
 type Notice = {kind: 'info' | 'success' | 'warning' | 'error'; text: string; signature?: string};
 
-const headings = {home: 'VaultGuard', agents: 'Asistanlarım', policies: 'Güvenliğim', approvals: 'Onaylarım', transactions: 'İşlemlerim'};
+const headings = {home: 'Sentra', agents: 'Asistanlarım', policies: 'Güvenliğim', approvals: 'Onaylarım', transactions: 'İşlemlerim'};
 const button = 'adaptive-button adaptive-button-secondary';
 const actionText: Record<PendingAction, string> = {
   initialize_vault: 'Kasa oluşturma', deposit: 'Para yatırma', withdraw: 'Para çekme', register_agent: 'Agent kaydı',
