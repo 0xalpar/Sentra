@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useWalletConnection} from './WalletProvider';
 import WalletConnectionCard from './WalletConnectionCard';
 import {useAdaptive} from './AdaptiveProvider';
-import {chainConnection, chainLabel, inspectChain, readChainVaults} from '../lib/chain-network';
+import {chainConnection, chainLabel, inspectChain, readChainVaults, rpcErrorText} from '../lib/chain-network';
 import {RejectedTransactionError, sendOwnerTransaction, UnconfirmedTransactionError} from '../lib/chain-client';
 import {clearPending, releaseMutation, savePending, tryAcquireMutation, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
 import {chainConfig, explorerUrl} from '../lib/runtime-config';
@@ -64,7 +64,7 @@ function OwnerVault() {
         const rows=await readChainVaults(c,owner);
         if(active) {setSnapshot({owner,vaults:rows});setError('');}
       } catch(e) {
-        if(active) {setSnapshot(undefined);setError(e instanceof Error?e.message:'Kasalar okunamadı.');}
+        if(active) {setSnapshot(undefined);setError(rpcErrorText(e,'Kasalar okunamadı.'));}
       }
     })();
     return ()=>{active=false;};
@@ -115,7 +115,7 @@ function OwnerVault() {
     } catch(e) {
       if(e instanceof RejectedTransactionError) clearPending(scope);
       if(!(e instanceof UnconfirmedTransactionError) && !(e instanceof RejectedTransactionError)) setSignature('');
-      setNotice(e instanceof Error?e.message:'İşlem tamamlanamadı.');
+      setNotice(rpcErrorText(e,'İşlem tamamlanamadı.'));
     } finally {releaseMutation();setBusy(false);setRefresh(n=>n+1);}
   }
 

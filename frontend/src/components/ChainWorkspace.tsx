@@ -14,7 +14,7 @@ import {
   statusInstruction, UnconfirmedTransactionError, units, type AgentAccount, type PaymentAccount,
 } from '../lib/chain-client';
 import {formatUnits} from '../lib/agentvault-localnet';
-import {chainConnection, chainLabel, inspectChain, readChainVaults} from '../lib/chain-network';
+import {chainConnection, chainLabel, inspectChain, readChainVaults, rpcErrorText} from '../lib/chain-network';
 import {clearPending, releaseMutation, savePending, tryAcquireMutation, type PendingAction, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
 import {chainConfig, explorerUrl} from '../lib/runtime-config';
 import type {Rejection} from '../lib/rejection-log';
@@ -150,7 +150,7 @@ function Workspace({view}: {view: View}) {
       } catch (e) {
         if (!disposed) {
           setSnapshot(null);
-          setError(e instanceof Error ? e.message : 'Zincir bilgisi okunamadı.');
+          setError(rpcErrorText(e, 'Zincir bilgisi okunamadı.'));
         }
       } finally { loading = false; }
     }
@@ -181,7 +181,7 @@ function Workspace({view}: {view: View}) {
         setNotice({kind: 'warning', text: e.message, signature: e.signature});
       } else {
         if (e instanceof RejectedTransactionError) clearPending(scope);
-        setNotice({kind: 'error', text: e instanceof Error ? e.message : 'İşlem tamamlanamadı.', signature: e instanceof RejectedTransactionError ? e.signature : undefined});
+        setNotice({kind: 'error', text: rpcErrorText(e, 'İşlem tamamlanamadı.'), signature: e instanceof RejectedTransactionError ? e.signature : undefined});
       }
     } finally {
       releaseMutation();
