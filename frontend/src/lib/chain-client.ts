@@ -2,6 +2,7 @@ import {BN, Program, type Idl, utils, type AccountClient} from '@coral-xyz/ancho
 import {Connection, PublicKey, SystemProgram, Transaction, type TransactionInstruction} from '@solana/web3.js';
 import {Buffer} from 'buffer';
 import idl from '../idl/agentvault.json';
+import {walletEditError} from './wallet-edits';
 import {chainConnection, configuredProgramId, inspectChain} from './chain-network';
 
 export const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
@@ -82,9 +83,10 @@ export async function sendOwnerTransaction(owner:PublicKey,instructions:Transact
   const c=chainConnection();await inspectChain(c);
   const block=await c.getLatestBlockhash('confirmed');
   const tx=new Transaction({feePayer:owner,...block}).add(...instructions);
+  const original=Transaction.populate(tx.compileMessage());
   const signed=await sign(tx);
   if(!signed.signature||!signed.verifySignatures()||!signed.feePayer?.equals(owner))throw Error('Cüzdan işlem imzası geçersiz.');
-  if(!signed.serializeMessage().equals(tx.serializeMessage()))throw Error('Cüzdan işlemi değiştirdi; gönderilmedi.');
+  const edit=walletEditError(original,signed);if(edit)throw Error(`${edit} İşlem gönderilmedi.`);
   const signature=utils.bytes.bs58.encode(signed.signature); onSigned(signature,block.lastValidBlockHeight);
   try {
     await c.sendRawTransaction(signed.serialize(),{skipPreflight:false,maxRetries:3});

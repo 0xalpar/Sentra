@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {Transaction} from '@solana/web3.js';
 import { createProof, verifyProof, publicKeyBytes } from '../lib/wallet-proof';
+import { walletEditError } from '../lib/wallet-edits';
 
 export type WalletName = 'Phantom' | 'Solflare';
 type Key = { toString(): string };
@@ -102,11 +103,14 @@ export default function WalletProvider({children}: {children: ReactNode}) {
     const p=active.current, address=verified.current, attempt=generation.current;
     if(lock.current||!p?.signTransaction||!address||!matches(p,address))throw Error('Önce cüzdanınızı bağlayın.');
     if(transaction.feePayer?.toBase58()!==address)throw Error('İşlem cüzdanı eşleşmiyor.');
-    const expected=transaction.serializeMessage();
+    // Sign a copy so the original stays as the reference for comparison.
+    const original=Transaction.populate(transaction.compileMessage());
     lock.current=true;setBusy(true);
     try {
       const signed=await p.signTransaction(transaction);
-      if(generation.current!==attempt||!matches(p,address)||!expected.equals(signed.serializeMessage()))throw Error('İmza sırasında hesap veya işlem değişti.');
+      if(generation.current!==attempt||!matches(p,address))throw Error('İmza sırasında cüzdan hesabı değişti.');
+      const edit=walletEditError(original,signed);
+      if(edit)throw Error(`${edit} İşlem gönderilmedi.`);
       return signed;
     } finally {lock.current=false;setBusy(false);}
   }

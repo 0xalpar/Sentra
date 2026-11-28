@@ -274,7 +274,7 @@ function Workspace({view}: {view: View}) {
       }}>Sonucu şimdi kontrol et</button>
     </section>}
     {owner && !latest && !error && <p role="status">Zincir verisi yükleniyor…</p>}
-    {latest && !latest.vaults.length && <p>Bu ağda bağlı cüzdana ait kasa bulunamadı. <Link href="/vault">Kasa oluştur</Link></p>}
+    {latest && !latest.vaults.length && <div className="adaptive-stack"><p>Bu ağda bağlı cüzdana ait kasa bulunamadı.</p><Link href="/vault" className="adaptive-button adaptive-button-primary">Kasa oluştur</Link></div>}
     {activeVault && <>
       <label>Kasa <select className="adaptive-input" value={activeVault.address} disabled={locked} onChange={e => { setSelected(e.target.value); setAgentFilter(''); setReceipts(undefined); setNotice(null); }}>
         {latest!.vaults.map(v => <option key={v.address} value={v.address}>Kasa #{v.id}</option>)}
