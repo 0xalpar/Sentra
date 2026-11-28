@@ -17,7 +17,7 @@ export function createProof(address: string, origin: string, now = Date.now()) {
   publicKeyBytes(address);
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2,'0')).join('');
   const expiresAt = now + PROOF_TTL;
-  const message = `AgentVault cüzdan sahipliği doğrulaması\nBu imza para transferi veya harcama yetkisi vermez.\nOrigin: ${origin}\nSolana address: ${address}\nNonce: ${nonce}\nIssued at: ${new Date(now).toISOString()}\nExpires at: ${new Date(expiresAt).toISOString()}`;
+  const message = `VaultGuard cüzdan sahipliği doğrulaması\nBu imza para transferi veya harcama yetkisi vermez.\nOrigin: ${origin}\nSolana address: ${address}\nNonce: ${nonce}\nIssued at: ${new Date(now).toISOString()}\nExpires at: ${new Date(expiresAt).toISOString()}`;
   return {message: new TextEncoder().encode(message), expiresAt};
 }
 export async function verifyProof(address: string, message: Uint8Array, signature: Uint8Array): Promise<boolean> {

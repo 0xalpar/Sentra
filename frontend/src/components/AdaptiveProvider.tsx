@@ -235,6 +235,7 @@ export default function AdaptiveProvider({
       );
 
       if (saved) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restores client-only preferences after hydration
         setPreferences(
           parsePreferences(saved)
         );
@@ -301,6 +302,7 @@ export default function AdaptiveProvider({
         JSON.stringify(preferences)
       );
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reports whether the browser accepted the write
       setStorageAvailable(true);
     } catch {
       setStorageAvailable(false);

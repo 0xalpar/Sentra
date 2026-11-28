@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {PublicKey, type TransactionInstruction} from '@solana/web3.js';
 import Link from 'next/link';
 import {useWalletConnection} from './WalletProvider';
@@ -6,9 +6,10 @@ import WalletConnectionCard from './WalletConnectionCard';
 import {useAdaptive} from './AdaptiveProvider';
 import {chainConnection, chainLabel, inspectChain, readChainVaults} from '../lib/chain-network';
 import {RejectedTransactionError, sendOwnerTransaction, UnconfirmedTransactionError} from '../lib/chain-client';
-import {clearPending, savePending, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
+import {clearPending, releaseMutation, savePending, tryAcquireMutation, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
 import {chainConfig, explorerUrl} from '../lib/runtime-config';
 import {usePendingTx} from './usePendingTx';
+import ChainConfigGuard from './ChainConfigGuard';
 import {formatUnits} from '../lib/agentvault-localnet';
 import {initializeVault, vaultMovements, vaultTransfer} from '../lib/chain-vault';
 
@@ -18,7 +19,7 @@ const button = 'adaptive-button adaptive-button-secondary';
 
 export default function ChainVault() {
   const {connection} = useWalletConnection();
-  return <OwnerVault key={connection?.address ?? 'disconnected'}/>;
+  return <ChainConfigGuard><OwnerVault key={connection?.address ?? 'disconnected'}/></ChainConfigGuard>;
 }
 
 function OwnerVault() {
@@ -43,7 +44,6 @@ function OwnerVault() {
   },[]);
   const {pending,scope,check} = usePendingTx(owner,onSettled);
   const [checking,setChecking] = useState(false);
-  const lock = useRef(false);
   const vaults = snapshot?.owner===owner ? snapshot?.vaults : undefined;
   const vault = vaults?.find(v=>v.address===selected) ?? vaults?.[0];
   const address = vault?.address;
@@ -79,8 +79,8 @@ function OwnerVault() {
   },[owner,address,refresh]);
 
   async function execute(action:'initialize_vault'|'deposit'|'withdraw',build:(c:ReturnType<typeof chainConnection>,owner:PublicKey)=>Promise<{instructions:TransactionInstruction[];vault?:PublicKey}>) {
-    if(!owner || !scope || lock.current || pending) return;
-    lock.current=true;setBusy(true);setNotice('');setSignature('');
+    if(!owner || !scope || pending || !tryAcquireMutation()) return;
+    setBusy(true);setNotice('');setSignature('');
     try {
       const c=chainConnection();
       const key=new PublicKey(owner);
@@ -99,7 +99,7 @@ function OwnerVault() {
       if(e instanceof RejectedTransactionError) clearPending(scope);
       if(!(e instanceof UnconfirmedTransactionError) && !(e instanceof RejectedTransactionError)) setSignature('');
       setNotice(e instanceof Error?e.message:'İşlem tamamlanamadı.');
-    } finally {lock.current=false;setBusy(false);setRefresh(n=>n+1);}
+    } finally {releaseMutation();setBusy(false);setRefresh(n=>n+1);}
   }
 
   function submit(event:FormEvent<HTMLFormElement>) {

@@ -6,6 +6,7 @@ import {useEffect, useRef, useState} from 'react';
 import {useWalletConnection} from './WalletProvider';
 import {chainAgents, chainPayments} from '../lib/chain-client';
 import {chainConnection, readChainVaults} from '../lib/chain-network';
+import {chainModeRequested} from '../lib/runtime-config';
 import {collectAlerts, freshAlerts, summarize, NOTIFICATION_PREFERENCE_KEY, type AlertSource, type ChainAlert} from '../lib/chain-alerts';
 
 const POLL_MS = 30_000;
@@ -38,7 +39,7 @@ function notify(alerts: ChainAlert[]) {
  * Nothing is sent to any server; this runs while the app is open in a tab.
  */
 export default function ChainAlerts() {
-  const enabled = process.env.NEXT_PUBLIC_VAULTGUARD_MODE === 'chain';
+  const enabled = chainModeRequested;
   const {connection} = useWalletConnection();
   const owner = enabled ? connection?.address : undefined;
   const pathname = usePathname();

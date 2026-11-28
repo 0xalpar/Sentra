@@ -2,9 +2,10 @@
 import { Wallet, ShieldCheck, ExternalLink, LogOut, LoaderCircle, Link2 } from 'lucide-react';
 import Link from 'next/link';
 import { useWalletConnection } from './WalletProvider';
+import {chainModeRequested} from '../lib/runtime-config';
 import { chainLabel } from '../lib/chain-network';
 
-const chainMode = process.env.NEXT_PUBLIC_VAULTGUARD_MODE === 'chain';
+const chainMode = chainModeRequested;
 
 export default function WalletConnectionCard(){
   const {connection,busy,error,connect,disconnect}=useWalletConnection();

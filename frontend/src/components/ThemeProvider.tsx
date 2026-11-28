@@ -97,6 +97,7 @@ export default function ThemeProvider({
       if (stored) {
         const parsed = JSON.parse(stored);
 
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restores client-only preferences after hydration
         setPreferences({
           theme: isValidTheme(parsed?.theme)
             ? parsed.theme
@@ -134,6 +135,7 @@ export default function ThemeProvider({
         JSON.stringify(preferences)
       );
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reports whether the browser accepted the write
       setStorageAvailable(true);
     } catch {
       setStorageAvailable(false);

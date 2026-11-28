@@ -168,7 +168,7 @@ function AdaptivePreviewContent() {
         <div className="adaptive-grow">
 
           <h2 className="adaptive-section-heading">
-            AgentVault.
+            VaultGuard.
           </h2>
 
           <p className="adaptive-small">
@@ -1040,7 +1040,7 @@ function AdaptivePreviewContent() {
           paddingBlock: 16,
         }}
       >
-        AgentVault — Adaptive One 2.0
+        VaultGuard — Adaptive One 2.0
         <br />
         Adaptive Engine · Test ortamı
       </footer>

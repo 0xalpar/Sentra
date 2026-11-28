@@ -112,3 +112,17 @@ export function onPendingChange(listener: () => void) {
   window.addEventListener('storage', listener);
   return () => { window.removeEventListener(EVENT, listener); window.removeEventListener('storage', listener); };
 }
+
+/**
+ * Process-wide guard against a second owner mutation starting before the first one has been
+ * signed and recorded (double clicks, two chain screens). Released in a finally block.
+ */
+let mutationInFlight = false;
+export function tryAcquireMutation() {
+  if (mutationInFlight) return false;
+  mutationInFlight = true;
+  return true;
+}
+export function releaseMutation() {
+  mutationInFlight = false;
+}

@@ -38,6 +38,9 @@ import {
   ADAPTIVE_MODES,
   type AdaptiveMode,
 } from "./AdaptiveProvider";
+import { modeLabel } from "../lib/runtime-config";
+
+const environmentLabel = modeLabel();
 
 /* ==========================================
    ADAPTIVE ONE 2.0
@@ -232,7 +235,7 @@ function isActive(href: string) {
           />
 
           <h1 className="adaptive-heading">
-            AgentVault.
+            VaultGuard.
           </h1>
 
           <p className="adaptive-description">
@@ -302,7 +305,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <Link
             href="/"
             className="adaptive-brand"
-            aria-label="AgentVault ana sayfa"
+            aria-label="VaultGuard ana sayfa"
             onClick={closeMenus}
           >
 
@@ -315,7 +318,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <span>
 
               <span className="adaptive-brand-name">
-                AgentVault.
+                VaultGuard.
               </span>
 
               <span className="adaptive-brand-edition">
@@ -325,6 +328,17 @@ const legacyPage = !adaptivePages.has(pathname);
             </span>
 
           </Link>
+
+          {/* Always-visible environment label: Demo, Localnet or Devnet. */}
+          <span
+            className="adaptive-status"
+            role="note"
+            aria-label={`Ortam: ${environmentLabel}`}
+            title={environmentLabel === "Demo" ? "Demo modu: veriler tarayıcıda simüle edilir, zincire bağlanmaz." : `Solana ${environmentLabel}: yalnızca test USDC.`}
+            style={{padding: "4px 10px", fontWeight: 700, whiteSpace: "nowrap"}}
+          >
+            {environmentLabel}
+          </span>
 
           {/* HEADER ACTIONS */}
 
@@ -400,7 +414,7 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-description">
 
-              AgentVault ile paranızı,
+              VaultGuard ile paranızı,
               dijital asistanlarınızı ve
               güvenlik kurallarınızı
               yönetebilirsiniz.
@@ -546,7 +560,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <div className="adaptive-sidebar-footer">
 
               <p className="adaptive-small">
-                AgentVault © 2026
+                VaultGuard © 2026
               </p>
 
               <p className="adaptive-small">
@@ -635,7 +649,7 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-small">
 
-              AgentVault — Adaptive One 2.0
+              VaultGuard — Adaptive One 2.0
               · Demo
 
             </p>

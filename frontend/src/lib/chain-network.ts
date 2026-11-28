@@ -19,7 +19,7 @@ export function chainConnection(config: ChainConfig = chainConfig()) {
 }
 
 /** Server connection for API routes. May use a private RPC that never reaches the browser. */
-export function serverConnection(config: ChainConfig = chainConfig()) {
+export function serverConnection() {
   return new Connection(serverConfig().serverRpcUrl, {commitment: 'confirmed', disableRetryOnRateLimit: true});
 }
 

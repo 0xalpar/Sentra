@@ -610,7 +610,7 @@ export default function BlockchainPage() {
           lineHeight: 1.6,
         }}
       >
-        AgentVault · Solana {chainLabel}
+        VaultGuard · Solana {chainLabel}
         <br />
         Bu ekran yalnızca blockchain verilerini okur.
         Demo bakiyeler ve blockchain bakiyeleri ayrıdır.

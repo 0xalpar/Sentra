@@ -50,12 +50,12 @@ const geistMono = Geist_Mono({
 ========================================== */
 
 export const metadata: Metadata = {
-  title: "AgentVault — Adaptive One 2.0",
+  title: "VaultGuard — Adaptive One 2.0",
 
   description:
     "Paranızı ve dijital asistanlarınızı kolayca yönetin.",
 
-  applicationName: "AgentVault",
+  applicationName: "VaultGuard",
 };
 
 /* ==========================================

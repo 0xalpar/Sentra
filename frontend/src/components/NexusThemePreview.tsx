@@ -161,7 +161,7 @@ export default function NexusThemePreview() {
 
         </g>
 
-        {/* Floating AgentVault shield */}
+        {/* Floating VaultGuard shield */}
 
         <g className="nexus-theme-float">
 
@@ -211,7 +211,7 @@ export default function NexusThemePreview() {
             fill="none"
           />
 
-          {/* AgentVault A symbol */}
+          {/* VaultGuard A symbol */}
 
           <path
             d="M265 230 L300 133 L335 230

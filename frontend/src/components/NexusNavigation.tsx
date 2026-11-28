@@ -32,7 +32,7 @@ export default function NexusNavigation() {
 
           <Link
             href="/"
-            aria-label="AgentVault home"
+            aria-label="VaultGuard home"
             className="flex min-w-0 items-center gap-3"
           >
 
@@ -66,7 +66,7 @@ export default function NexusNavigation() {
             <div className="min-w-0">
 
               <p className="text-lg font-semibold tracking-tight sm:text-xl">
-                AgentVault.
+                VaultGuard.
               </p>
 
               <p className="mt-0.5 text-[9px] tracking-[0.22em] text-muted">

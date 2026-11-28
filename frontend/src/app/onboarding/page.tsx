@@ -364,7 +364,7 @@ function OnboardingContent() {
           <div>
 
             <p className="adaptive-section-heading">
-              AgentVault.
+              VaultGuard.
             </p>
 
             <p className="adaptive-small">
@@ -438,7 +438,7 @@ function OnboardingContent() {
 
             <p className="adaptive-description adaptive-onboarding-center">
 
-              AgentVault deneyiminiz
+              VaultGuard deneyiminiz
               kişiselleştirildi.
 
             </p>
@@ -1030,7 +1030,7 @@ function OnboardingContent() {
         }}
       >
 
-        AgentVault — Adaptive One 2.0
+        VaultGuard — Adaptive One 2.0
 
         <br />
 

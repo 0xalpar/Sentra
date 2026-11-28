@@ -2,11 +2,12 @@
 import {BN} from '@coral-xyz/anchor';
 import {PublicKey, SystemProgram, type TransactionInstruction} from '@solana/web3.js';
 import Link from 'next/link';
-import {useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {useCallback, useEffect, useState, type FormEvent, type ReactNode} from 'react';
 import {useWalletConnection} from './WalletProvider';
 import WalletConnectionCard from './WalletConnectionCard';
 import {useAdaptive} from './AdaptiveProvider';
 import {usePendingTx} from './usePendingTx';
+import ChainConfigGuard from './ChainConfigGuard';
 import {
   accounts, AGENT, agentInstruction, chainAgents, chainPayments, chainProgram, currentGuard, displayTime, guardAddress,
   PAYMENT, paymentStatusText, reasonText, RejectedTransactionError, resolveInstruction, sendOwnerTransaction,
@@ -14,7 +15,7 @@ import {
 } from '../lib/chain-client';
 import {formatUnits} from '../lib/agentvault-localnet';
 import {chainConnection, chainLabel, inspectChain, readChainVaults} from '../lib/chain-network';
-import {clearPending, savePending, type PendingAction, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
+import {clearPending, releaseMutation, savePending, tryAcquireMutation, type PendingAction, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
 import {chainConfig, explorerUrl} from '../lib/runtime-config';
 import type {Rejection} from '../lib/rejection-log';
 
@@ -81,7 +82,7 @@ const istanbulDay = (nowSeconds: bigint) => (nowSeconds + BigInt(10_800)) / BigI
 export default function ChainWorkspace({view}: {view: View}) {
   const {connection} = useWalletConnection();
   // A different wallet account starts from a clean slate: no snapshot, notice or form state carries over.
-  return <Workspace key={connection?.address ?? 'disconnected'} view={view}/>;
+  return <ChainConfigGuard><Workspace key={connection?.address ?? 'disconnected'} view={view}/></ChainConfigGuard>;
 }
 
 function Workspace({view}: {view: View}) {
@@ -96,7 +97,6 @@ function Workspace({view}: {view: View}) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [nowSeconds, setNowSeconds] = useState<bigint | null>(null);
-  const lock = useRef(false);
   const [agentFilter, setAgentFilter] = useState('');
   const [receipts, setReceipts] = useState<{request: string; signatures: string[]}>();
   const refresh = () => setRevision(v => v + 1);
@@ -162,8 +162,7 @@ function Workspace({view}: {view: View}) {
   const locked = busy || Boolean(pending);
 
   async function execute(action: PendingAction, build: (c: ReturnType<typeof chainConnection>, user: PublicKey, vault: PublicKey) => Promise<TransactionInstruction>, after?: (c: ReturnType<typeof chainConnection>) => Promise<string>) {
-    if (!owner || !activeVault || !scope || lock.current || pending) return;
-    lock.current = true;
+    if (!owner || !activeVault || !scope || pending || !tryAcquireMutation()) return;
     setBusy(true);
     setNotice(null);
     const vault = activeVault.address;
@@ -185,7 +184,7 @@ function Workspace({view}: {view: View}) {
         setNotice({kind: 'error', text: e instanceof Error ? e.message : 'İşlem tamamlanamadı.', signature: e instanceof RejectedTransactionError ? e.signature : undefined});
       }
     } finally {
-      lock.current = false;
+      releaseMutation();
       setBusy(false);
       refresh();
     }
