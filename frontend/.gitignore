@@ -49,3 +49,4 @@ next-env.d.ts
 /.config-build/
 /.pending-build/
 /.rejection-build/
+/.privacy-build/
