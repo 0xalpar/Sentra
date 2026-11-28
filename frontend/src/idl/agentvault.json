@@ -857,61 +857,6 @@
       ]
     },
     {
-      "name": "set_frozen",
-      "discriminator": [
-        62,
-        87,
-        99,
-        96,
-        206,
-        47,
-        204,
-        18
-      ],
-      "accounts": [
-        {
-          "name": "owner",
-          "signer": true,
-          "relations": [
-            "vault"
-          ]
-        },
-        {
-          "name": "vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "owner"
-              },
-              {
-                "kind": "account",
-                "path": "vault.vault_id",
-                "account": "Vault"
-              }
-            ]
-          }
-        }
-      ],
-      "args": [
-        {
-          "name": "frozen",
-          "type": "bool"
-        }
-      ]
-    },
-    {
       "name": "submit_payment",
       "discriminator": [
         10,
@@ -1699,7 +1644,7 @@
     {
       "code": 6003,
       "name": "Frozen",
-      "msg": "Vault withdrawals are frozen."
+      "msg": "Deprecated: the vault-level stop was removed; use set_agent_emergency."
     },
     {
       "code": 6004,

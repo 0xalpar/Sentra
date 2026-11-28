@@ -17,4 +17,4 @@ cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
-test = "node --test tests/vault.test.cjs"
+test = "node --test --test-concurrency=1 tests/vault.test.cjs tests/firewall.test.cjs tests/firewall-edges.test.cjs"
