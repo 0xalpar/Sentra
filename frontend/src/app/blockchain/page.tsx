@@ -19,6 +19,8 @@ import {
 import WalletConnectionCard from "../../components/WalletConnectionCard";
 import { useWalletConnection } from "../../components/WalletProvider";
 import { useAdaptive } from "../../components/AdaptiveProvider";
+import ChainConfigGuard from "../../components/ChainConfigGuard";
+import { chainModeRequested } from "../../lib/runtime-config";
 
 import {
   chainConnection,
@@ -38,7 +40,7 @@ type BlockchainState = {
   error?: string;
 };
 
-export default function BlockchainPage() {
+function ChainOverview() {
   const { connection } = useWalletConnection();
   const { preferences } = useAdaptive();
 
@@ -617,4 +619,20 @@ export default function BlockchainPage() {
       </p>
     </main>
   );
+}
+
+/** In demo mode nothing is read from chain; the page says so instead of reporting a failed check. */
+export default function BlockchainPage() {
+  if (!chainModeRequested) {
+    return <div className="adaptive-stack">
+      <header><p className="adaptive-small">SOLANA</p><h1 className="adaptive-heading">Zincirdeki kasalarım</h1></header>
+      <section className="adaptive-card adaptive-stack" role="status">
+        <strong>Bu site demo modunda çalışıyor</strong>
+        <p>Demo modunda hiçbir veri zincirden okunmaz; kasa, agent ve ödemeler tarayıcınızda simüle edilir ve gerçek cüzdanınızdan para çıkmaz.</p>
+        <p className="adaptive-small">Zincirdeki kasalar, program Devnet’e dağıtıldıktan sonra uygulama chain modunda yayınlandığında burada görünür.</p>
+        <Link href="/vault" className="adaptive-button adaptive-button-secondary">Demo kasaya dön</Link>
+      </section>
+    </div>;
+  }
+  return <ChainConfigGuard><ChainOverview/></ChainConfigGuard>;
 }
