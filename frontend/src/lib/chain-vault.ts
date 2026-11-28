@@ -26,7 +26,7 @@ export async function initializeVault(c: Connection, owner: PublicKey) {
 export async function vaultTransfer(c: Connection, owner: PublicKey, vault: PublicKey, kind:'deposit'|'withdraw', amount:string) {
   const ownerToken = tokenAddress(owner);
   const quantity = units(amount);
-  if (kind==='deposit' && !await c.getAccountInfo(ownerToken)) throw Error('Bağlı cüzdanda test USDC hesabı bulunamadı.');
+  if (kind==='deposit' && !await c.getAccountInfo(ownerToken)) throw Error('Bağlı cüzdanda test USDC yok. faucet.circle.com adresinden Solana Devnet için USDC alıp Yenile\'ye basın.');
   const transfer = await chainProgram(c).methods[kind](quantity).accountsStrict({
     owner,vault,mint:USDC_MINT,vaultToken:tokenAddress(vault),ownerToken,tokenProgram:TOKEN_PROGRAM_ID,
   }).instruction();
