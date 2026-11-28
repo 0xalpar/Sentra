@@ -1,5 +1,5 @@
 import { BN, BorshInstructionCoder, utils } from '@coral-xyz/anchor';
-import { PublicKey, Transaction } from '@solana/web3.js';
+import { PublicKey, SendTransactionError, Transaction } from '@solana/web3.js';
 import { accounts, chainProgram, submitInstruction, type PaymentAccount } from '../../../../lib/chain-client';
 import {chainConnection, chainNetwork, configuredProgramId, inspectChain} from '../../../../lib/chain-network';
 
@@ -23,6 +23,19 @@ async function readPayload(request: Request) {
   const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if (typeof body?.transaction !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.transaction)) throw Error('Expected a base64 transaction.');
   return Transaction.from(Buffer.from(body.transaction, 'base64'));
+}
+
+/**
+ * web3.js reports every JSON-RPC error from sendTransaction as SendTransactionError. Only a genuine
+ * preflight failure ("Transaction simulation failed: …") proves the transaction was not broadcast.
+ * Returns the program's own error line when there is one, e.g. "AnchorError … Error Code: Replay".
+ */
+function preflightFailure(error: unknown): string | null {
+  if (!(error instanceof SendTransactionError)) return null;
+  const {message, logs} = error.transactionError;
+  if (!/^Transaction simulation failed/i.test(message)) return null;
+  const line = logs?.find(entry => entry.includes('Error Code:'));
+  return (line ? line.replace(/^Program log: /, '') : message).slice(0, 300);
 }
 
 async function receiptResponse(c: ReturnType<typeof chainConnection>, address: PublicKey, state: PaymentAccount) {
@@ -85,13 +98,17 @@ export async function POST(request: Request) {
     if (previous) return previous;
     try {
       await c.sendRawTransaction(tx.serialize(), {maxRetries:2});
-    } catch {
+    } catch (error) {
       const settled = await result();
       if (settled) return settled;
       const status = await c.getSignatureStatus(signature, {searchTransactionHistory:true});
       if (status.value?.err) return Response.json({error:'Chain rejected transaction.', signature}, {status:422});
       const block = await c.isBlockhashValid(tx.recentBlockhash!, {commitment:'confirmed'});
       if (!block.value && !status.value) return Response.json({error:'Blockhash expired or belongs to another network.', signature}, {status:409});
+      // A failed preflight simulation is never broadcast. Without this branch the caller would get
+      // 202 "verifying" and poll a request that cannot appear (unfunded agent key, stale nonce, unregistered agent).
+      const detail = status.value ? null : preflightFailure(error);
+      if (detail) return Response.json({error:'Transaction simulation failed and was not broadcast.', detail, signature}, {status:422});
     }
     return await result() ?? Response.json({requestId:expected.request.toBase58(), signature, status:'verifying'}, {status:202});
   } catch {

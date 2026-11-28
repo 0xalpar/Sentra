@@ -1,6 +1,10 @@
 "use client";
 import { Wallet, ShieldCheck, ExternalLink, LogOut, LoaderCircle, Link2 } from 'lucide-react';
+import Link from 'next/link';
 import { useWalletConnection } from './WalletProvider';
+import { chainLabel } from '../lib/chain-network';
+
+const chainMode = process.env.NEXT_PUBLIC_VAULTGUARD_MODE === 'chain';
 
 export default function WalletConnectionCard(){
   const {connection,busy,error,connect,disconnect}=useWalletConnection();
@@ -18,6 +22,8 @@ export default function WalletConnectionCard(){
     </>}
     {busy&&<div className="adaptive-row" role="status"><LoaderCircle aria-hidden="true" size={20}/> Cüzdan onayı bekleniyor...</div>}
     {error&&<div className="adaptive-status adaptive-status-danger" role="alert">{error}</div>}
-    <div className="adaptive-card-soft adaptive-stack"><div className="adaptive-row"><Link2 aria-hidden="true" size={20}/><strong>Gerçek kasa bağlantısı henüz yok</strong></div><p className="adaptive-small">Cüzdan imzası yalnızca sahiplik kanıtıdır. Vault PDA, zincir ağı ve USDC işlemleri henüz bağlanmadı. Aşağıdaki demo kasa gerçek cüzdanınızdan tamamen ayrıdır. Private key veya kurtarma kelimeleri istenmez.</p><button type="button" className="adaptive-button adaptive-button-secondary" disabled>Kasa oluştur (Smart Contract gerekli)</button></div>
+    {chainMode
+      ? <div className="adaptive-card-soft adaptive-stack"><div className="adaptive-row"><Link2 aria-hidden="true" size={20}/><strong>Solana {chainLabel} · test USDC</strong></div><p className="adaptive-small">Bağlantı imzası yalnızca sahiplik kanıtıdır; para transferi veya harcama yetkisi vermez. Kasa oluşturma, yatırma, çekme ve agent kuralları için her işlem ayrıca cüzdanınızda gösterilir ve sizin imzanızla zincire gönderilir. Cüzdanınızın da {chainLabel} ağına ayarlı olduğundan emin olun. Private key veya kurtarma kelimeleri istenmez.</p>{connection && <Link className="adaptive-button adaptive-button-secondary" href="/vault">Kasalarıma git</Link>}</div>
+      : <div className="adaptive-card-soft adaptive-stack"><div className="adaptive-row"><Link2 aria-hidden="true" size={20}/><strong>Demo modu: gerçek kasa bağlantısı kapalı</strong></div><p className="adaptive-small">Cüzdan imzası yalnızca sahiplik kanıtıdır. Bu modda ekranlar tarayıcıdaki demo veriyle çalışır ve gerçek cüzdanınızdan tamamen ayrıdır. Zincirdeki kasalar için uygulama zincir modunda çalıştırılmalıdır. Private key veya kurtarma kelimeleri istenmez.</p></div>}
   </section>;
 }

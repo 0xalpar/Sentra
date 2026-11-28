@@ -21,13 +21,14 @@ import { useWalletConnection } from "../../components/WalletProvider";
 import { useAdaptive } from "../../components/AdaptiveProvider";
 
 import {
-  inspectLocalnet,
-  localConnection,
-  readVaults,
-} from "../../lib/agentvault-localnet";
+  chainConnection,
+  chainLabel,
+  inspectChain,
+  readChainVaults,
+} from "../../lib/chain-network";
 
-type Snapshot = Awaited<ReturnType<typeof inspectLocalnet>>;
-type Vaults = Awaited<ReturnType<typeof readVaults>>;
+type Snapshot = Awaited<ReturnType<typeof inspectChain>>;
+type Vaults = Awaited<ReturnType<typeof readChainVaults>>;
 
 type BlockchainState = {
   address?: string;
@@ -54,12 +55,12 @@ export default function BlockchainPage() {
 
     async function load() {
       try {
-        const c = localConnection();
+        const c = chainConnection();
 
-        const network = await inspectLocalnet(c);
+        const network = await inspectChain(c);
 
         const vaults = address
-          ? await readVaults(c, address)
+          ? await readChainVaults(c, address)
           : undefined;
 
         if (!cancelled) {
@@ -150,7 +151,7 @@ export default function BlockchainPage() {
             lineHeight: 1.7,
           }}
         >
-          Solana Localnet bağlantınızı kontrol edin ve
+          Solana {chainLabel} bağlantınızı kontrol edin ve
           blockchain üzerindeki kasalarınızı görüntüleyin.
         </p>
 
@@ -168,7 +169,7 @@ export default function BlockchainPage() {
           <ShieldCheck size={20} />
 
           <span>
-            Localnet — Yalnızca test ortamı.
+            {chainLabel} — Yalnızca test ortamı.
             Gerçek para kullanılmaz.
           </span>
         </div>
@@ -269,7 +270,7 @@ export default function BlockchainPage() {
 
                 <p style={{ marginTop: 4 }}>
                   Solana {current.network.version}
-                  {" · "}Localnet
+                  {" · "}{chainLabel}
                 </p>
               </div>
             </div>
@@ -609,7 +610,7 @@ export default function BlockchainPage() {
           lineHeight: 1.6,
         }}
       >
-        AgentVault · Solana Localnet
+        AgentVault · Solana {chainLabel}
         <br />
         Bu ekran yalnızca blockchain verilerini okur.
         Demo bakiyeler ve blockchain bakiyeleri ayrıdır.
