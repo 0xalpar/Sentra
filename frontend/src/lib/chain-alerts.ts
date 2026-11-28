@@ -31,7 +31,7 @@ export function formatMicroUsdc(amount: string): string {
 /** The label is the agent's own claim. It is shown as quoted data and never as a verified identity. */
 function quotedLabel(label: string) {
   const clean = label.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, ' ').trim().slice(0, 64);
-  return clean ? ` Agent beyanı: “${clean}”.` : '';
+  return clean ? ` Agent's note: “${clean}”.` : '';
 }
 
 /** Open items that need the owner. Expired pending requests are skipped because they can no longer be paid. */
@@ -43,7 +43,7 @@ export function collectAlerts(sources: AlertSource[], nowSeconds: number): Chain
       alerts.push({
         id: `payment:${payment.address}`,
         kind: 'pending-payment',
-        title: 'Ödeme onayınızı bekliyor',
+        title: 'A payment is waiting for your approval',
         body: `${formatMicroUsdc(payment.amount)} test USDC → ${short(payment.recipient)}.${quotedLabel(payment.label)}`,
       });
     }
@@ -52,8 +52,8 @@ export function collectAlerts(sources: AlertSource[], nowSeconds: number): Chain
       alerts.push({
         id: `agent:${agent.address}`,
         kind: 'suspended-agent',
-        title: 'Agent askıya alındı',
-        body: `AgentID ${short(agent.address)} beş doğrulanmış kural ihlalinden sonra durduruldu.`,
+        title: 'Agent suspended',
+        body: `AgentID ${short(agent.address)} was stopped after five verified rule violations.`,
       });
     }
   }
@@ -69,7 +69,7 @@ export function summarize(alerts: ChainAlert[]): string {
   const payments = alerts.filter(alert => alert.kind === 'pending-payment').length;
   const agents = alerts.filter(alert => alert.kind === 'suspended-agent').length;
   const parts: string[] = [];
-  if (payments) parts.push(`${payments} ödeme onayınızı bekliyor`);
-  if (agents) parts.push(`${agents} agent askıda`);
+  if (payments) parts.push(`${payments} payments await your approval`);
+  if (agents) parts.push(`${agents} agents suspended`);
   return parts.join(' · ');
 }

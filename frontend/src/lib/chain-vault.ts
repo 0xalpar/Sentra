@@ -26,7 +26,7 @@ export async function initializeVault(c: Connection, owner: PublicKey) {
 export async function vaultTransfer(c: Connection, owner: PublicKey, vault: PublicKey, kind:'deposit'|'withdraw', amount:string) {
   const ownerToken = tokenAddress(owner);
   const quantity = units(amount);
-  if (kind==='deposit' && !await c.getAccountInfo(ownerToken)) throw Error('Bağlı cüzdanda test USDC yok. faucet.circle.com adresinden Solana Devnet için USDC alıp Yenile\'ye basın.');
+  if (kind==='deposit' && !await c.getAccountInfo(ownerToken)) throw Error('The connected wallet has no test USDC. Get Solana Devnet USDC at faucet.circle.com, then press Refresh.');
   const transfer = await chainProgram(c).methods[kind](quantity).accountsStrict({
     owner,vault,mint:USDC_MINT,vaultToken:tokenAddress(vault),ownerToken,tokenProgram:TOKEN_PROGRAM_ID,
   }).instruction();
@@ -55,7 +55,7 @@ export async function vaultMovements(c: Connection, owner: PublicKey, vault: Pub
       if (!data.vault.equals(vault) || !data.owner.equals(owner)) continue;
       movements.push({
         signature:successful[index].signature, time:successful[index].blockTime,
-        label:event.name==='vaultCreated'?'Kasa oluşturuldu':data.withdrawal?'Para çekildi':'Para yatırıldı',
+        label:event.name==='vaultCreated'?'Vault created':data.withdrawal?'Withdrawn':'Deposited',
         amount:data.amount?.toString(),
       });
     }

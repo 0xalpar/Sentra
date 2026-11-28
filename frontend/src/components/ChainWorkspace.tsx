@@ -35,20 +35,20 @@ type Snapshot = {
 };
 type Notice = {kind: 'info' | 'success' | 'warning' | 'error'; text: string; signature?: string};
 
-const headings = {home: 'Sentra', agents: 'Asistanlarım', policies: 'Güvenliğim', approvals: 'Onaylarım', transactions: 'İşlemlerim'};
+const headings = {home: 'Sentra', agents: 'My Agents', policies: 'Security', approvals: 'Approvals', transactions: 'Transactions'};
 const button = 'adaptive-button adaptive-button-secondary';
 const actionText: Record<PendingAction, string> = {
-  initialize_vault: 'Kasa oluşturma', deposit: 'Para yatırma', withdraw: 'Para çekme', register_agent: 'Agent kaydı',
-  update_agent_policy: 'Kural güncelleme', set_agent_status: 'Agent durumu', resolve_payment: 'Ödeme kararı', set_agent_emergency: 'Acil durdurma', fund_test_agent: 'Test agent’a SOL',
+  initialize_vault: 'Vault creation', deposit: 'Deposit', withdraw: 'Withdrawal', register_agent: 'Agent registration',
+  update_agent_policy: 'Rule update', set_agent_status: 'Agent status', resolve_payment: 'Payment decision', set_agent_emergency: 'Emergency stop', fund_test_agent: 'SOL to test agent',
 };
 
 type AgentState = 'active' | 'needs_reactivation' | 'paused' | 'suspended' | 'revoked';
 const agentStateText: Record<AgentState, string> = {
-  active: 'Yetkili',
-  needs_reactivation: 'Acil durdurma sonrası yeniden etkinleştirilmeli',
-  paused: 'Duraklatıldı',
-  suspended: 'Askıya alındı (5 doğrulanmış ihlal)',
-  revoked: 'Yetki iptal edildi (kalıcı)',
+  active: 'Active',
+  needs_reactivation: 'Must be re-enabled after emergency stop',
+  paused: 'Paused',
+  suspended: 'Suspended (5 verified violations)',
+  revoked: 'Revoked (permanent)',
 };
 function agentState(a: AgentAccount, guard: Guard): AgentState {
   if (a.status === AGENT.REVOKED) return 'revoked';
@@ -59,8 +59,8 @@ function agentState(a: AgentAccount, guard: Guard): AgentState {
 
 type ReceiptState = 'paid' | 'rejected' | 'expired' | 'pending' | 'pending_expired' | 'pending_stale';
 const receiptText: Record<ReceiptState, string> = {
-  paid: 'Ödendi', rejected: 'Reddedildi', expired: 'Süresi doldu', pending: 'Kullanıcı onayı bekliyor',
-  pending_expired: 'Süresi geçti, onaylanamaz', pending_stale: 'Acil durdurma nedeniyle geçersiz, onaylanamaz',
+  paid: 'Paid', rejected: 'Rejected', expired: 'Expired', pending: 'Awaiting owner approval',
+  pending_expired: 'Expired, cannot be approved', pending_stale: 'Invalid due to emergency stop, cannot be approved',
 };
 function receiptState(r: PaymentAccount, guard: Guard, nowSeconds: bigint): ReceiptState {
   if (r.status === PAYMENT.PAID) return 'paid';
@@ -75,7 +75,7 @@ function parseAddresses(value: FormDataEntryValue | null) {
   const list = [...new Set(String(value ?? '').trim().split(/[\s,;]+/).filter(Boolean))];
   return list.map(x => {
     try { return new PublicKey(x); }
-    catch { throw Error(`Geçersiz cüzdan adresi: ${x.slice(0, 12)}…`); }
+    catch { throw Error(`Invalid wallet address: ${x.slice(0, 12)}…`); }
   });
 }
 const istanbulDay = (nowSeconds: bigint) => (nowSeconds + BigInt(10_800)) / BigInt(86_400);
@@ -103,7 +103,7 @@ function Workspace({view}: {view: View}) {
   const refresh = () => setRevision(v => v + 1);
 
   const onSettled = useCallback((outcome: Exclude<PendingOutcome, 'unknown'>, item: PendingTx) => {
-    const text = outcome === 'confirmed' ? 'İşlem zincirde onaylandı.' : outcome === 'failed' ? 'İşlem zincirde reddedildi; hiçbir değişiklik yapılmadı.' : 'İşlemin geçerlilik süresi doldu; zincire işlenmedi.';
+    const text = outcome === 'confirmed' ? 'Transaction confirmed on chain.' : outcome === 'failed' ? 'Transaction rejected on chain; nothing changed.' : 'Transaction expired; it was not processed.';
     setNotice({kind: outcome === 'confirmed' ? 'success' : 'warning', text: `${actionText[item.action]}: ${text}`, signature: item.signature});
     setRevision(v => v + 1);
   }, []);
@@ -151,7 +151,7 @@ function Workspace({view}: {view: View}) {
       } catch (e) {
         if (!disposed) {
           setSnapshot(null);
-          setError(rpcErrorText(e, 'Zincir bilgisi okunamadı.'));
+          setError(rpcErrorText(e, 'Could not read chain data.'));
         }
       } finally { loading = false; }
     }
@@ -175,14 +175,14 @@ function Workspace({view}: {view: View}) {
         savePending({signature: sig, lastValidBlockHeight, action, network: config.network, programId: config.programId, owner, vault, createdAt: Date.now()});
       });
       clearPending(scope);
-      const result = after ? await after(c).catch(() => 'Sonuç kaydı okunamadı; İşlemlerim ekranından kontrol edin.') : '';
-      setNotice({kind: 'success', text: 'İşlem zincirde onaylandı.' + (result ? ' ' + result : ''), signature});
+      const result = after ? await after(c).catch(() => 'Could not read the result; check the Transactions screen.') : '';
+      setNotice({kind: 'success', text: 'Transaction confirmed on chain.' + (result ? ' ' + result : ''), signature});
     } catch (e) {
       if (e instanceof UnconfirmedTransactionError) {
         setNotice({kind: 'warning', text: e.message, signature: e.signature});
       } else {
         if (e instanceof RejectedTransactionError) clearPending(scope);
-        setNotice({kind: 'error', text: rpcErrorText(e, 'İşlem tamamlanamadı.'), signature: e instanceof RejectedTransactionError ? e.signature : undefined});
+        setNotice({kind: 'error', text: rpcErrorText(e, 'Transaction could not be completed.'), signature: e instanceof RejectedTransactionError ? e.signature : undefined});
       }
     } finally {
       releaseMutation();
@@ -206,7 +206,7 @@ function Workspace({view}: {view: View}) {
         denylist: parseAddresses(form.get('deny')),
       };
     } catch (e) {
-      setNotice({kind: 'error', text: e instanceof Error ? e.message : 'Form geçersiz.'});
+      setNotice({kind: 'error', text: e instanceof Error ? e.message : 'Invalid form.'});
       return;
     }
     void execute(existing ? 'update_agent_policy' : 'register_agent', (c, user, vault) => agentInstruction(c, user, vault, key, policy, Boolean(existing)));
@@ -215,15 +215,15 @@ function Workspace({view}: {view: View}) {
   function policyForm(agent?: Row<AgentAccount>) {
     const policy = agent?.account.policy;
     return <form className="adaptive-card adaptive-stack" onSubmit={event => save(event, agent?.account.key)}>
-      <h2 className="adaptive-section-heading">{agent ? 'Harcama kurallarını güncelle' : 'Kasaya agent kaydet'}</h2>
+      <h2 className="adaptive-section-heading">{agent ? 'Update spending rules' : 'Register an agent to the vault'}</h2>
       {!agent && <label>Agent public key <input required name="key" className="adaptive-input" autoComplete="off"/></label>}
-      {([['daily', 'Günlük limit (Türkiye saatiyle 00:00–00:00)', policy?.dailyLimit], ['max', 'İşlem başına limit', policy?.maxTransfer], ['total', 'Toplam harcama limiti', policy?.totalLimit]] as const).map(([name, label, value]) =>
+      {([['daily', 'Daily limit (Istanbul time 00:00–00:00)', policy?.dailyLimit], ['max', 'Per-transfer limit', policy?.maxTransfer], ['total', 'Total spending limit', policy?.totalLimit]] as const).map(([name, label, value]) =>
         <label key={name}>{label} (test USDC) <input required name={name} inputMode="decimal" className="adaptive-input" defaultValue={value ? formatUnits(BigInt(value.toString())) : ''}/></label>
       )}
-      <label>İzinli alıcılar <textarea name="allow" className="adaptive-input" defaultValue={policy?.allowlist.map(k => k.toBase58()).join('\n')}/></label>
-      <label>Yasaklı alıcılar <textarea name="deny" className="adaptive-input" defaultValue={policy?.denylist.map(k => k.toBase58()).join('\n')}/></label>
-      <p className="adaptive-small">Her satıra bir cüzdan adresi. Her listede en fazla 10, toplam 16 adres. Yasaklı liste her zaman önce gelir; izinli liste dışındaki uygun ödemeler onayınıza düşer.</p>
-      <button className={button} disabled={locked || (!agent && guard.frozen)}>Cüzdanla imzala</button>
+      <label>Allowed recipients <textarea name="allow" className="adaptive-input" defaultValue={policy?.allowlist.map(k => k.toBase58()).join('\n')}/></label>
+      <label>Blocked recipients <textarea name="deny" className="adaptive-input" defaultValue={policy?.denylist.map(k => k.toBase58()).join('\n')}/></label>
+      <p className="adaptive-small">One wallet address per line. Up to 10 per list, 16 in total. The block list always wins; valid payments outside the allow list wait for your approval.</p>
+      <button className={button} disabled={locked || (!agent && guard.frozen)}>Sign with wallet</button>
     </form>;
   }
 
@@ -243,9 +243,9 @@ function Workspace({view}: {view: View}) {
     if (state === 'revoked') return null;
     const set = (status: number) => () => void execute('set_agent_status', (c, user, vault) => statusInstruction(c, user, vault, row.address, status));
     return <div className="adaptive-row">
-      {state === 'active' && <button disabled={locked} className={button} onClick={set(AGENT.PAUSED)}>Duraklat</button>}
-      {state !== 'active' && <button disabled={locked || guard.frozen} className={button} onClick={set(AGENT.ACTIVE)}>{state === 'suspended' ? 'Yeniden etkinleştir (ihlal sayacı sıfırlanır)' : 'Etkinleştir'}</button>}
-      <button disabled={locked} className={button} onClick={() => { if (window.confirm('Agent yetkisi kalıcı olarak iptal edilsin mi? Bu işlem geri alınamaz.')) set(AGENT.REVOKED)(); }}>Yetkiyi kalıcı iptal et</button>
+      {state === 'active' && <button disabled={locked} className={button} onClick={set(AGENT.PAUSED)}>Pause</button>}
+      {state !== 'active' && <button disabled={locked || guard.frozen} className={button} onClick={set(AGENT.ACTIVE)}>{state === 'suspended' ? 'Re-enable (resets violation count)' : 'Enable'}</button>}
+      <button disabled={locked} className={button} onClick={() => { if (window.confirm('Permanently revoke this agent? This cannot be undone.')) set(AGENT.REVOKED)(); }}>Revoke permanently</button>
     </div>;
   };
 
@@ -258,12 +258,12 @@ function Workspace({view}: {view: View}) {
   const agentCard = (row: Row<AgentAccount>, state: AgentState, body?: ReactNode) => <section key={row.address.toBase58()} className="adaptive-card adaptive-stack">
     <div className="adaptive-row" style={{justifyContent: 'space-between'}}>
       <span className={'sx-badge ' + tone(state)}>{agentStateText[state]}</span>
-      <span className="adaptive-small">İhlal {row.account.violations.toString()}/5 · İşlem başı {display(row.account.policy.maxTransfer)}</span>
+      <span className="adaptive-small">Violations {row.account.violations.toString()}/5 · Per transfer {display(row.account.policy.maxTransfer)}</span>
     </div>
-    {meter('Bugün', BigInt(row.account.day.toString()) === today ? row.account.dailySpent : BigInt(0), row.account.policy.dailyLimit)}
-    {meter('Toplam', row.account.totalSpent, row.account.policy.totalLimit)}
+    {meter('Today', BigInt(row.account.day.toString()) === today ? row.account.dailySpent : BigInt(0), row.account.policy.dailyLimit)}
+    {meter('Total', row.account.totalSpent, row.account.policy.totalLimit)}
     <p className="adaptive-small">Public key <code>{row.account.key.toBase58()}</code></p>
-    <p className="adaptive-small">AgentID <code>{row.address.toBase58()}</code> · Son nonce {row.account.lastNonce.toString()}</p>
+    <p className="adaptive-small">AgentID <code>{row.address.toBase58()}</code> · Last nonce {row.account.lastNonce.toString()}</p>
     {body}
   </section>;
 
@@ -271,61 +271,61 @@ function Workspace({view}: {view: View}) {
     <header><p className="adaptive-small">Solana {chainLabel} · test USDC · zincir verisi</p><h1 className="adaptive-heading">{headings[view]}</h1></header>
     {!owner && <WalletConnectionCard/>}
     {error && <p role="alert">{error}</p>}
-    {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}{notice.signature && <> · <a href={explorerUrl('tx', notice.signature, config)} target="_blank" rel="noreferrer">İşlemi explorer’da aç</a></>}</p>}
+    {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}{notice.signature && <> · <a href={explorerUrl('tx', notice.signature, config)} target="_blank" rel="noreferrer">Open in explorer</a></>}</p>}
     {pending && <section className="adaptive-card adaptive-stack" role="status">
-      <strong>Sonucu bilinmeyen işlem: {actionText[pending.action]}</strong>
-      <p>Bu işlem sonuçlanana veya geçerlilik süresi dolana kadar yeni işlem başlatılamaz. Sayfa yenilense de kontrol sürer.</p>
+      <strong>Transaction with unknown result: {actionText[pending.action]}</strong>
+      <p>No new transaction can start until this one settles or expires. Checking continues after a page reload.</p>
       <a href={explorerUrl('tx', pending.signature, config)} target="_blank" rel="noreferrer"><code style={{overflowWrap: 'anywhere'}}>{pending.signature}</code></a>
       <button className={button} disabled={busy} onClick={async () => {
         try {
           const outcome = await check();
-          if (outcome === 'unknown') setNotice({kind: 'info', text: 'Zincir sonucu henüz kesinleşmedi. İşlem hâlâ işlenebilir; yeni işlem oluşturmayın.'});
-        } catch { setNotice({kind: 'error', text: 'RPC erişilemiyor; işlem kilidi korunuyor.'}); }
-      }}>Sonucu şimdi kontrol et</button>
+          if (outcome === 'unknown') setNotice({kind: 'info', text: 'The chain result is not final yet. The transaction may still land; do not create a new one.'});
+        } catch { setNotice({kind: 'error', text: 'RPC unreachable; the transaction lock is kept.'}); }
+      }}>Check result now</button>
     </section>}
-    {owner && !latest && !error && <p role="status">Zincir verisi yükleniyor…</p>}
-    {latest && !latest.vaults.length && <div className="adaptive-stack"><p>Bu ağda bağlı cüzdana ait kasa bulunamadı.</p><Link href="/vault" className="adaptive-button adaptive-button-primary">Kasa oluştur</Link></div>}
+    {owner && !latest && !error && <p role="status">Loading chain data…</p>}
+    {latest && !latest.vaults.length && <div className="adaptive-stack"><p>No vault found for this wallet on this network.</p><Link href="/vault" className="adaptive-button adaptive-button-primary">Create vault</Link></div>}
     {activeVault && <>
-      <label>Kasa <select className="adaptive-input" value={activeVault.address} disabled={locked} onChange={e => { setSelected(e.target.value); setAgentFilter(''); setReceipts(undefined); setNotice(null); }}>
-        {latest!.vaults.map(v => <option key={v.address} value={v.address}>Kasa #{v.id}</option>)}
+      <label>Vault <select className="adaptive-input" value={activeVault.address} disabled={locked} onChange={e => { setSelected(e.target.value); setAgentFilter(''); setReceipts(undefined); setNotice(null); }}>
+        {latest!.vaults.map(v => <option key={v.address} value={v.address}>Vault #{v.id}</option>)}
       </select></label>
-      <button className={button} onClick={refresh}>Zincir verilerini yenile</button>
+      <button className={button} onClick={refresh}>Refresh chain data</button>
 
       {view === 'home' && <>
         <div className="sx-stats">
-          <div className="sx-stat sx-hero"><span>Kasa bakiyesi</span><strong>{display(activeVault.balanceUnits)}</strong>
-            <span className={'sx-badge ' + (guard.frozen ? 'sx-bad' : 'sx-ok')}>{guard.frozen ? 'Agent ödemeleri durduruldu' : 'Agent ödemeleri açık'}</span></div>
-          <div className="sx-stat"><span>Bugünkü harcama</span><strong>{display(spentToday)}</strong></div>
-          <div className="sx-stat"><span>Yetkili agent</span><strong>{count('active')}</strong></div>
-          <div className="sx-stat"><span>Askıda</span><strong>{count('suspended') + count('needs_reactivation')}</strong></div>
-          <div className="sx-stat"><span>Onay bekleyen</span><strong>{approvable.length}</strong></div>
-          <div className="sx-stat"><span>Ödenen</span><strong>{allPayments.filter(p => p.account.status === PAYMENT.PAID).length}</strong></div>
-          <div className="sx-stat"><span>Reddedilen</span><strong>{allPayments.filter(p => p.account.status === PAYMENT.REJECTED).length}</strong></div>
+          <div className="sx-stat sx-hero"><span>Vault balance</span><strong>{display(activeVault.balanceUnits)}</strong>
+            <span className={'sx-badge ' + (guard.frozen ? 'sx-bad' : 'sx-ok')}>{guard.frozen ? 'Agent payments stopped' : 'Agent payments on'}</span></div>
+          <div className="sx-stat"><span>Spent today</span><strong>{display(spentToday)}</strong></div>
+          <div className="sx-stat"><span>Active agents</span><strong>{count('active')}</strong></div>
+          <div className="sx-stat"><span>Suspended</span><strong>{count('suspended') + count('needs_reactivation')}</strong></div>
+          <div className="sx-stat"><span>Awaiting approval</span><strong>{approvable.length}</strong></div>
+          <div className="sx-stat"><span>Paid</span><strong>{allPayments.filter(p => p.account.status === PAYMENT.PAID).length}</strong></div>
+          <div className="sx-stat"><span>Rejected</span><strong>{allPayments.filter(p => p.account.status === PAYMENT.REJECTED).length}</strong></div>
         </div>
         <div className="sx-links">
-          <Link href="/approvals" className={'adaptive-button ' + (approvable.length ? 'adaptive-button-primary' : 'adaptive-button-secondary')}>Onaylarım{approvable.length ? ` (${approvable.length})` : ''}</Link>
-          <Link href="/vault" className={button}>Param</Link>
-          <Link href="/agents" className={button}>Asistanlarım</Link>
-          <Link href="/transactions" className={button}>İşlemlerim</Link>
+          <Link href="/approvals" className={'adaptive-button ' + (approvable.length ? 'adaptive-button-primary' : 'adaptive-button-secondary')}>Approvals{approvable.length ? ` (${approvable.length})` : ''}</Link>
+          <Link href="/vault" className={button}>My Money</Link>
+          <Link href="/agents" className={button}>My Agents</Link>
+          <Link href="/transactions" className={button}>Transactions</Link>
         </div>
       </>}
 
       {view === 'agents' && <>
         {policyForm()}
         {states.map(({row, state}) => agentCard(row, state, statusButtons(row, state)))}
-        {!agents.length && <p>Bu kasada kayıtlı agent yok.</p>}
+        {!agents.length && <p>No agents registered to this vault.</p>}
         <TestAgentPanel key={activeVault.address} owner={owner!} vault={activeVault.address} agents={agents} locked={locked} frozen={guard.frozen} runOwner={(action, build) => execute(action, build)} onChanged={refresh}/>
       </>}
 
       {view === 'policies' && <>
         <section className="adaptive-card adaptive-stack">
-          <h2 className="adaptive-section-heading">Acil durdurma</h2>
-          <p>{guard.frozen ? 'Agent ödemeleri durduruldu. Para yatırma ve kendi cüzdanınıza çekme açık.' : 'Agent ödemeleri açık.'}</p>
-          <p className="adaptive-small">Durdurma bekleyen talepleri geçersiz kılar. Kaldırıldıktan sonra her agent ayrı ayrı yeniden etkinleştirilmelidir.</p>
-          <button disabled={locked} className={button} onClick={() => void execute('set_agent_emergency', (c, user, vault) => chainProgram(c).methods.setAgentEmergency(!guard.frozen).accountsStrict({owner: user, vault, guard: guardAddress(vault), systemProgram: SystemProgram.programId}).instruction())}>{guard.frozen ? 'Durdurmayı kaldır' : 'Agent ödemelerini durdur'}</button>
+          <h2 className="adaptive-section-heading">Emergency stop</h2>
+          <p>{guard.frozen ? 'Agent payments are stopped. Deposits and withdrawals to your own wallet stay open.' : 'Agent payments are on.'}</p>
+          <p className="adaptive-small">Stopping voids pending requests. After lifting it, each agent must be re-enabled one by one.</p>
+          <button disabled={locked} className={button} onClick={() => void execute('set_agent_emergency', (c, user, vault) => chainProgram(c).methods.setAgentEmergency(!guard.frozen).accountsStrict({owner: user, vault, guard: guardAddress(vault), systemProgram: SystemProgram.programId}).instruction())}>{guard.frozen ? 'Lift the stop' : 'Stop agent payments'}</button>
         </section>
         {count('needs_reactivation') > 0 && <section className="adaptive-card adaptive-stack">
-          <h2 className="adaptive-section-heading">Yeniden etkinleştirme bekleyenler</h2>
+          <h2 className="adaptive-section-heading">Waiting to be re-enabled</h2>
           {states.filter(s => s.state === 'needs_reactivation').map(({row, state}) => agentCard(row, state, statusButtons(row, state)))}
         </section>}
         {states.filter(s => s.state !== 'revoked').map(({row, state}) => agentCard(row, state, policyForm(row)))}
@@ -334,50 +334,50 @@ function Workspace({view}: {view: View}) {
       {view === 'approvals' && <>
         {approvable.map(({address, account: r}) => <section key={address.toBase58()} className="adaptive-card adaptive-stack">
           <strong>{receiptText.pending} · {display(r.amount)}</strong>
-          <p>Alıcı <code style={{overflowWrap: 'anywhere'}}>{r.recipient.toBase58()}</code></p>
-          <p>Alıcı etiketi (yalnız agent beyanı, kimlik veya onay kanıtı değildir): “{r.recipientLabel}”</p>
+          <p>Recipient <code style={{overflowWrap: 'anywhere'}}>{r.recipient.toBase58()}</code></p>
+          <p>Recipient label (agent’s claim only, not proof of identity or approval): “{r.recipientLabel}”</p>
           <p>AgentID <code style={{overflowWrap: 'anywhere'}}>{r.agent.toBase58()}</code></p>
-          <p>Oluşturma {displayTime(r.createdAt)} · Son geçerlilik {displayTime(r.expiresAt)}</p>
-          <p className="adaptive-small">Onay sırasında agent durumu, acil durdurma, süre, bakiye ve tüm limitler kontratta yeniden kontrol edilir.</p>
+          <p>Created {displayTime(r.createdAt)} · Expires {displayTime(r.expiresAt)}</p>
+          <p className="adaptive-small">On approval the contract re-checks agent status, emergency stop, expiry, balance and every limit.</p>
           <div className="adaptive-row">
-            <button className={button} disabled={locked} onClick={() => void execute('resolve_payment', (c, user) => resolveInstruction(c, user, address, r, true), c => readResult(c, address))}>Onayla</button>
-            <button className={button} disabled={locked} onClick={() => void execute('resolve_payment', (c, user) => resolveInstruction(c, user, address, r, false), c => readResult(c, address))}>Reddet</button>
+            <button className={button} disabled={locked} onClick={() => void execute('resolve_payment', (c, user) => resolveInstruction(c, user, address, r, true), c => readResult(c, address))}>Approve</button>
+            <button className={button} disabled={locked} onClick={() => void execute('resolve_payment', (c, user) => resolveInstruction(c, user, address, r, false), c => readResult(c, address))}>Reject</button>
           </div>
         </section>)}
-        {!approvable.length && <p>Onaylanabilir bekleyen ödeme yok.</p>}
+        {!approvable.length && <p>No payments waiting for approval.</p>}
         {states.filter(s => s.state === 'suspended').map(({row, state}) => agentCard(row, state, statusButtons(row, state)))}
       </>}
 
       {view === 'transactions' && <>
-        <label>Agent filtresi <select className="adaptive-input" value={agentFilter} onChange={e => setAgentFilter(e.target.value)}><option value="">Tümü</option>{agents.map(a => <option key={a.address.toBase58()} value={a.address.toBase58()}>{a.address.toBase58()}</option>)}</select></label>
-        <p className="adaptive-small">Bir işlemin zincirde onaylanması ödemenin yapıldığı anlamına gelmez; sonuç her kaydın durum alanındadır. Liste bu kasanın tüm zincir kayıtlarını içerir.</p>
+        <label>Agent filter <select className="adaptive-input" value={agentFilter} onChange={e => setAgentFilter(e.target.value)}><option value="">All</option>{agents.map(a => <option key={a.address.toBase58()} value={a.address.toBase58()}>{a.address.toBase58()}</option>)}</select></label>
+        <p className="adaptive-small">A confirmed transaction does not mean the payment was made; the outcome is in each record’s status. The list holds every on-chain record of this vault.</p>
         {payments.map(({address, account: r}) => {
           const state = receipt(r);
           return <section key={address.toBase58()} className="adaptive-card adaptive-stack">
             <strong>{receiptText[state]} · {display(r.amount)}</strong>
-            <p>Gerekçe: {reasonText[r.reason] ?? 'Bilinmiyor'} · Zincirdeki durum: {paymentStatusText[r.status] ?? 'Bilinmiyor'}</p>
-            <p>Alıcı <code style={{overflowWrap: 'anywhere'}}>{r.recipient.toBase58()}</code></p>
-            <p>Alıcı etiketi (agent beyanı) “{r.recipientLabel}”</p>
+            <p>Reason: {reasonText[r.reason] ?? 'Bilinmiyor'} · On-chain status: {paymentStatusText[r.status] ?? 'Bilinmiyor'}</p>
+            <p>Recipient <code style={{overflowWrap: 'anywhere'}}>{r.recipient.toBase58()}</code></p>
+            <p>Recipient label (agent’s claim) “{r.recipientLabel}”</p>
             <p>AgentID <code style={{overflowWrap: 'anywhere'}}>{r.agent.toBase58()}</code> · nonce {r.nonce.toString()}</p>
-            <p>Oluşturma {displayTime(r.createdAt)}{r.status !== PAYMENT.PENDING && <> · Sonuç {displayTime(r.resolvedAt)}</>}</p>
-            <a href={explorerUrl('address', address.toBase58(), config)} target="_blank" rel="noreferrer">Kaydı explorer’da aç</a>
+            <p>Created {displayTime(r.createdAt)}{r.status !== PAYMENT.PENDING && <> · Resolved {displayTime(r.resolvedAt)}</>}</p>
+            <a href={explorerUrl('address', address.toBase58(), config)} target="_blank" rel="noreferrer">Open record in explorer</a>
             <button className={button} onClick={async () => {
               try {
                 const rows = await chainConnection().getSignaturesForAddress(address, {limit: 20});
                 setReceipts({request: address.toBase58(), signatures: rows.filter(x => !x.err).map(x => x.signature)});
-              } catch { setNotice({kind: 'error', text: 'İşlem imzaları alınamadı.'}); }
-            }}>İşlem imzalarını göster</button>
+              } catch { setNotice({kind: 'error', text: 'Could not fetch transaction signatures.'}); }
+            }}>Show transaction signatures</button>
             {receipts?.request === address.toBase58() && receipts.signatures.map(s => <a key={s} href={explorerUrl('tx', s, config)} target="_blank" rel="noreferrer"><code style={{overflowWrap: 'anywhere'}}>{s}</code></a>)}
           </section>;
         })}
-        {!payments.length && <p>Zincirde agent ödeme kaydı yok.</p>}
+        {!payments.length && <p>No agent payment records on chain.</p>}
         <section className="adaptive-card adaptive-stack">
-          <strong>Zincire ulaşmayan talepler</strong>
-          <p className="adaptive-small">Kontrat bu talepleri kayıt açmadan reddetti (kayıtsız agent, kullanılmış nonce, 24 saati aşan geçerlilik, ücretsiz agent cüzdanı). Liste ödeme API’sinin belleğindedir ve sunucu yeniden başlayınca silinir. İhlal sayacını etkilemez.</p>
+          <strong>Requests that never reached the chain</strong>
+          <p className="adaptive-small">The contract rejected these without creating a record (unregistered agent, used nonce, expiry over 24 hours, agent wallet without SOL). The list lives in the payment API’s memory and is cleared on restart. It does not affect the violation count.</p>
           {latest!.rejections.length ? latest!.rejections.map(r => <div key={r.signature} className="adaptive-stack">
-            <p><b>Reddedildi</b> · {r.reason} · {display(r.amount)}</p>
-            <p className="adaptive-small">Agent anahtarı <code style={{overflowWrap: 'anywhere'}}>{r.agentKey}</code> · Alıcı <code style={{overflowWrap: 'anywhere'}}>{r.recipient}</code> · nonce {r.nonce} · {new Date(r.at).toLocaleString('tr-TR', {timeZone: 'Europe/Istanbul'})}</p>
-          </div>) : <p>Kayıt yok.</p>}
+            <p><b>Rejected</b> · {r.reason} · {display(r.amount)}</p>
+            <p className="adaptive-small">Agent key <code style={{overflowWrap: 'anywhere'}}>{r.agentKey}</code> · Recipient <code style={{overflowWrap: 'anywhere'}}>{r.recipient}</code> · nonce {r.nonce} · {new Date(r.at).toLocaleString('en-US', {timeZone: 'Europe/Istanbul'})}</p>
+          </div>) : <p>No records.</p>}
         </section>
       </>}
     </>}
@@ -386,7 +386,7 @@ function Workspace({view}: {view: View}) {
 
 async function readResult(c: ReturnType<typeof chainConnection>, request: PublicKey) {
   const r = await accounts(c).paymentRequest.fetch(request) as unknown as PaymentAccount;
-  if (r.status === PAYMENT.PAID) return 'Ödeme sonucu: ödendi.';
-  if (r.status === PAYMENT.PENDING) return 'Ödeme sonucu: hâlâ bekliyor.';
-  return `Ödeme sonucu: ${paymentStatusText[r.status] ?? 'bilinmiyor'} (${reasonText[r.reason] ?? 'neden bilinmiyor'}).`;
+  if (r.status === PAYMENT.PAID) return 'Payment result: paid.';
+  if (r.status === PAYMENT.PENDING) return 'Payment result: still pending.';
+  return `Payment result: ${paymentStatusText[r.status] ?? 'unknown'} (${reasonText[r.reason] ?? 'unknown reason'}).`;
 }

@@ -54,7 +54,7 @@ export const metadata: Metadata = {
   title: "Sentra — Adaptive One 2.0",
 
   description:
-    "Paranızı ve dijital asistanlarınızı kolayca yönetin.",
+    "Manage your money and AI agents with ease.",
 
   applicationName: "Sentra",
 };
@@ -79,7 +79,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr">
+    <html lang="en">
 
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}

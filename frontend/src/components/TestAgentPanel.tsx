@@ -23,7 +23,7 @@ const FUND_SOL = 0.05;
 const LOW_SOL = 0.01;
 const PRESET = {max: '1', daily: '5', total: '10'};
 const REASON_CODES = ['none', 'expired', 'agent_inactive', 'agent_payments_stopped', 'zero_amount', 'denylisted_recipient', 'over_transfer_limit', 'over_daily_limit', 'over_total_limit', 'insufficient_vault_balance', 'awaiting_owner_approval', 'owner_rejected'];
-const STATUS_TEXT: Record<string, string> = {paid: 'Ödendi', pending_owner: 'Onayınızı bekliyor (Onaylarım ekranı)', rejected: 'Reddedildi', expired: 'Süresi doldu', verifying: 'Zincir sonucu bekleniyor'};
+const STATUS_TEXT: Record<string, string> = {paid: 'Paid', pending_owner: 'Waiting for your approval (Approvals screen)', rejected: 'Rejected', expired: 'Expired', verifying: 'Waiting for chain result'};
 
 function storageKey(vault: string) { const c = chainConfig(); return `vaultguard:test-agent:${c.network}:${c.programId}:${vault}`; }
 function load(vault: string): Stored | null {
@@ -68,7 +68,7 @@ export default function TestAgentPanel(props: Props) {
     store(vault, value); setSaved(value); setResult(undefined);
   }
   function forget() {
-    if (!window.confirm('Test agent anahtarı bu tarayıcıdan silinsin mi? Agent kasada kayıtlı kalır ama bu panelden talep açamazsınız. Kaydı Asistanlarım’dan iptal edebilirsiniz.')) return;
+    if (!window.confirm('Delete the test agent key from this browser? The agent stays registered but this panel can no longer open requests. You can revoke it in My Agents.')) return;
     store(vault, null); setSaved(null); setResult(undefined);
   }
   async function owner(action: PendingAction, build: Build) { await props.runOwner(action, build); setTick(t => t + 1); }
@@ -86,7 +86,7 @@ export default function TestAgentPanel(props: Props) {
       const next = {...saved, sentNonce: nonce.toString()};
       store(vault, next); setSaved(next);
       const c = chainConnection();
-      const label = kind === 'over' ? 'Test: limit üstü' : target === 'allowed' ? 'Test: izinli alıcı (kendi cüzdanım)' : 'Test: yeni alıcı';
+      const label = kind === 'over' ? 'Test: over limit' : target === 'allowed' ? 'Test: allowed recipient (my wallet)' : 'Test: new recipient';
       const {instruction} = await submitInstruction(c, key.publicKey, new PublicKey(vault), recipient, nonce, value, new BN(Math.floor(Date.now() / 1000) + 600), label);
       const block = await c.getLatestBlockhash('confirmed');
       const tx = new Transaction({feePayer: key.publicKey, ...block}).add(instruction);
@@ -96,9 +96,9 @@ export default function TestAgentPanel(props: Props) {
       const reason = body.reason ? reasonText[REASON_CODES.indexOf(body.reason)] ?? body.reason : '';
       const signature = body.signature;
       if (body.ok && body.status) setResult({text: `${formatUnits(BigInt(value.toString()))} test USDC → ${STATUS_TEXT[body.status] ?? body.status}${reason && body.status !== 'paid' ? ' · ' + reason : ''}`, signature});
-      else setResult({text: `Talep gönderilemedi: ${body.code ?? response.status}${body.error ? ' · ' + body.error : ''}`, signature});
+      else setResult({text: `Request failed: ${body.code ?? response.status}${body.error ? ' · ' + body.error : ''}`, signature});
     } catch (e) {
-      setResult({text: rpcErrorText(e, 'Talep gönderilemedi.')});
+      setResult({text: rpcErrorText(e, 'Request failed.')});
     } finally {
       setBusy(false); setTick(t => t + 1); props.onChanged();
     }
@@ -107,36 +107,36 @@ export default function TestAgentPanel(props: Props) {
   const disabled = props.locked || busy;
   return <section className="adaptive-card adaptive-stack" aria-label="Test agent">
     <h2 className="adaptive-section-heading">Test agent ({config.network === 'devnet' ? 'Devnet' : 'Localnet'})</h2>
-    <p className="adaptive-small">Komut satırı olmadan denemek için. Anahtar yalnızca bu tarayıcıda saklanır ve sadece test içindir; gerçek agent’larınız için kullanmayın. Talepler gerçek agent’larla aynı API’den ve aynı kontrat kontrollerinden geçer.</p>
-    {!key && <button className="adaptive-button adaptive-button-primary" disabled={disabled} onClick={create}>Public key oluştur</button>}
+    <p className="adaptive-small">Try it without a command line. The key is kept only in this browser and is for testing only; do not use it for real agents. Requests go through the same API and contract checks as real agents.</p>
+    {!key && <button className="adaptive-button adaptive-button-primary" disabled={disabled} onClick={create}>Create public key</button>}
     {key && <>
       <p>Public key <code style={{overflowWrap: 'anywhere'}}>{address}</code></p>
       <div className="adaptive-row">
-        <button className={button} onClick={() => { void navigator.clipboard?.writeText(address!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {}); }}>{copied ? 'Kopyalandı' : 'Kopyala'}</button>
-        <button className={button} disabled={disabled} onClick={forget}>Anahtarı bu tarayıcıdan sil</button>
+        <button className={button} onClick={() => { void navigator.clipboard?.writeText(address!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {}); }}>{copied ? 'Copied' : 'Copy'}</button>
+        <button className={button} disabled={disabled} onClick={forget}>Delete key from this browser</button>
       </div>
 
-      <p><strong>1.</strong> İşlem ücreti: {balance === undefined ? '…' : balance.toLocaleString('tr-TR', {maximumFractionDigits: 4}) + ' SOL'}</p>
-      {balance !== undefined && balance < LOW_SOL && <button className={button} disabled={disabled} onClick={() => void owner('fund_test_agent', async (_c, user) => SystemProgram.transfer({fromPubkey: user, toPubkey: key.publicKey, lamports: Math.round(FUND_SOL * LAMPORTS_PER_SOL)}))}>Agent’a {FUND_SOL.toLocaleString('tr-TR')} SOL gönder (cüzdanınızdan)</button>}
+      <p><strong>1.</strong> Fees: {balance === undefined ? '…' : balance.toLocaleString('en-US', {maximumFractionDigits: 4}) + ' SOL'}</p>
+      {balance !== undefined && balance < LOW_SOL && <button className={button} disabled={disabled} onClick={() => void owner('fund_test_agent', async (_c, user) => SystemProgram.transfer({fromPubkey: user, toPubkey: key.publicKey, lamports: Math.round(FUND_SOL * LAMPORTS_PER_SOL)}))}>Send {FUND_SOL.toLocaleString('en-US')} SOL to the agent (from your wallet)</button>}
 
-      <p><strong>2.</strong> Kasa kaydı: {registered ? 'kayıtlı' : 'kayıtlı değil'}</p>
+      <p><strong>2.</strong> Vault registration: {registered ? 'registered' : 'not registered'}</p>
       {!registered && <>
-        <p className="adaptive-small">Hazır kurallar: işlem başı {PRESET.max}, günlük {PRESET.daily}, toplam {PRESET.total} test USDC. İzinli alıcı: kendi cüzdanınız. Sonradan Güvenliğim ekranından değiştirebilirsiniz.</p>
-        <button className={button} disabled={disabled || props.frozen} onClick={() => void owner('register_agent', (c, user, v) => agentInstruction(c, user, v, key.publicKey, {maxTransfer: units(PRESET.max), dailyLimit: units(PRESET.daily), totalLimit: units(PRESET.total), allowlist: [user], denylist: []}))}>Hazır kurallarla kaydet</button>
+        <p className="adaptive-small">Preset rules: per transfer {PRESET.max}, daily {PRESET.daily}, total {PRESET.total} test USDC. Allowed recipient: your own wallet. You can change them later on the Security screen.</p>
+        <button className={button} disabled={disabled || props.frozen} onClick={() => void owner('register_agent', (c, user, v) => agentInstruction(c, user, v, key.publicKey, {maxTransfer: units(PRESET.max), dailyLimit: units(PRESET.daily), totalLimit: units(PRESET.total), allowlist: [user], denylist: []}))}>Register with preset rules</button>
       </>}
 
       {registered && <>
-        <p><strong>3.</strong> Talep aç</p>
-        <label>Alıcı <select className="adaptive-input" value={target} disabled={disabled} onChange={e => setTarget(e.target.value === 'other' ? 'other' : 'allowed')}>
-          <option value="allowed">Kendi cüzdanım</option>
-          <option value="other">Yeni alıcı (test adresi)</option>
+        <p><strong>3.</strong> Open request</p>
+        <label>Recipient <select className="adaptive-input" value={target} disabled={disabled} onChange={e => setTarget(e.target.value === 'other' ? 'other' : 'allowed')}>
+          <option value="allowed">My wallet</option>
+          <option value="other">New recipient (test address)</option>
         </select></label>
-        <label>Tutar (test USDC) <input className="adaptive-input" inputMode="decimal" maxLength={27} disabled={disabled} value={amount} onChange={e => setAmount(e.target.value)}/></label>
+        <label>Amount (test USDC) <input className="adaptive-input" inputMode="decimal" maxLength={27} disabled={disabled} value={amount} onChange={e => setAmount(e.target.value)}/></label>
         <div className="adaptive-row">
-          <button className="adaptive-button adaptive-button-primary" disabled={disabled || (balance ?? 0) < 0.003} onClick={() => void request('normal')}>{busy ? 'Gönderiliyor…' : 'Talep aç'}</button>
-          <button className={button} disabled={disabled || (balance ?? 0) < 0.003} onClick={() => void request('over')}>Limit üstü talep dene</button>
+          <button className="adaptive-button adaptive-button-primary" disabled={disabled || (balance ?? 0) < 0.003} onClick={() => void request('normal')}>{busy ? 'Sending…' : 'Open request'}</button>
+          <button className={button} disabled={disabled || (balance ?? 0) < 0.003} onClick={() => void request('over')}>Try an over-limit request</button>
         </div>
-        <p className="adaptive-small">Kendi cüzdanınız izin listesinde değilse veya yeni alıcı seçerseniz talep Onaylarım ekranına düşer. Limit üstü talep reddedilir ve ihlal sayılır; 5 ihlalde agent askıya alınır.</p>
+        <p className="adaptive-small">If your wallet is not on the allow list, or you pick the new recipient, the request goes to Approvals. An over-limit request is rejected and counted as a violation; 5 violations suspend the agent.</p>
       </>}
       {result && <p role="status">{result.text}{result.signature && <> · <a href={explorerUrl('tx', result.signature, config)} target="_blank" rel="noreferrer">explorer</a></>}</p>}
     </>}

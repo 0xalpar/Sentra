@@ -23,15 +23,15 @@ test('only unexpired pending payments and suspended agents raise alerts', () => 
   }], 1_000);
   assert.deepEqual(alerts.map(a => a.id), ['payment:p-pending','agent:'+AGENT]);
   assert.match(alerts[0].body, /^5\.00 test USDC → Rcpt…111Z\./);
-  assert.equal(summarize(alerts), '1 ödeme onayınızı bekliyor · 1 agent askıda');
+  assert.equal(summarize(alerts), '1 payments await your approval · 1 agents suspended');
   assert.equal(summarize([]), '');
 });
 
 test('the agent-supplied label is quoted and cannot inject control characters', () => {
   const [alert] = collectAlerts([{vault:VAULT,agents:[],payments:[payment('p',0,2_000,{label:'Onaylandı‮\n\u0007 kasa sahibi'})]}], 1_000);
-  assert.ok(alert.body.endsWith('Agent beyanı: “Onaylandı    kasa sahibi”.'));
+  assert.ok(alert.body.endsWith("Agent's note: “Onaylandı    kasa sahibi”."));
   assert.ok(!/[\u0000-\u001f‮]/.test(alert.body));
-  assert.equal(alert.title, 'Ödeme onayınızı bekliyor');
+  assert.equal(alert.title, 'A payment is waiting for your approval');
 });
 
 test('an alert fires once and again only for a new item', () => {

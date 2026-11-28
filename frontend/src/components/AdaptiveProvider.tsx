@@ -69,21 +69,21 @@ const STORAGE_KEY =
 export const ADAPTIVE_MODES = [
   {
     id: "easy",
-    name: "Kolay kullanım",
+    name: "Easy",
     description:
-      "Sade ekranlar ve anlaşılır yönlendirmeler.",
+      "Simple screens and clear guidance.",
   },
   {
     id: "standard",
-    name: "Standart kullanım",
+    name: "Standard",
     description:
-      "Finansal özetler ve günlük istatistikler.",
+      "Financial summaries and daily stats.",
   },
   {
     id: "professional",
-    name: "Profesyonel kullanım",
+    name: "Professional",
     description:
-      "Teknik ayrıntılar ve gelişmiş kontroller.",
+      "Technical details and advanced controls.",
   },
 ] as const;
 
@@ -92,19 +92,19 @@ export const ADAPTIVE_MODES = [
 export const ADAPTIVE_ACCENTS = [
   {
     id: "emerald",
-    name: "Zümrüt",
+    name: "Emerald",
     light: "#21664d",
     dark: "#80eac0",
   },
   {
     id: "ocean",
-    name: "Okyanus",
+    name: "Ocean",
     light: "#315db7",
     dark: "#91c8ff",
   },
   {
     id: "lavender",
-    name: "Lavanta",
+    name: "Lavender",
     light: "#6745ad",
     dark: "#c4adff",
   },

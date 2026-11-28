@@ -11,11 +11,11 @@ export const USDC_MINT = new PublicKey('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJD
 function associatedToken(owner: PublicKey) {
   return PublicKey.findProgramAddressSync([owner.toBuffer(),TOKEN_PROGRAM_ID.toBuffer(),USDC_MINT.toBuffer()],ASSOCIATED_TOKEN_PROGRAM_ID)[0];
 }
-export const reasonText = ['Tamamlandı','Talep süresi doldu','Agent yetkili değil','Agent ödemeleri durduruldu','Tutar pozitif olmalı','Yasaklı alıcı','İşlem başına limit','Günlük limit','Toplam limit','Yetersiz bakiye','Kullanıcı onayı bekleniyor','Kullanıcı reddetti'];
-export const agentStatusText = ['Yetkili','Duraklatıldı','Askıya alındı','Yetki iptal edildi'];
+export const reasonText = ['Completed','Request expired','Agent not active','Agent payments stopped','Amount must be positive','Blocked recipient','Per-transfer limit','Daily limit','Total limit','Insufficient balance','Awaiting owner approval','Owner rejected'];
+export const agentStatusText = ['Active','Paused','Suspended','Revoked'];
 export const AGENT = {ACTIVE:0, PAUSED:1, SUSPENDED:2, REVOKED:3} as const;
 export const PAYMENT = {PENDING:0, PAID:1, REJECTED:2, EXPIRED:3} as const;
-export const paymentStatusText = ['Onay bekliyor','Tamamlandı','Reddedildi','Süresi doldu'];
+export const paymentStatusText = ['Pending approval','Completed','Rejected','Expired'];
 export type ChainPolicy = {dailyLimit: BN; maxTransfer: BN; totalLimit: BN; allowlist: PublicKey[]; denylist: PublicKey[]};
 export type AgentAccount = {vault:PublicKey; key:PublicKey; status:number; epoch:BN; lastNonce:BN; day:BN; dailySpent:BN; totalSpent:BN; violations:BN; policy:ChainPolicy};
 export type PaymentAccount = {agent:PublicKey; vault:PublicKey; recipient:PublicKey; recipientLabel:string; amount:BN; nonce:BN; expiresAt:BN; epoch:BN; createdAt:BN; resolvedAt:BN; status:number; reason:number};
@@ -35,9 +35,9 @@ export async function currentGuard(c: Connection, vault: PublicKey) {
 export function agentAddress(vault:PublicKey,key:PublicKey) {return PublicKey.findProgramAddressSync([Buffer.from('agent'),vault.toBuffer(),key.toBuffer()],configuredProgramId())[0];}
 export function paymentAddress(agent:PublicKey,nonce:BN) {return PublicKey.findProgramAddressSync([Buffer.from('request'),agent.toBuffer(),nonce.toArrayLike(Buffer,'le',8)],configuredProgramId())[0];}
 export function units(value:string):BN {
-  if(!/^\d+(\.\d{1,6})?$/.test(value))throw Error('En fazla 6 ondalıklı pozitif USDC tutarı girin.');
+  if(!/^\d+(\.\d{1,6})?$/.test(value))throw Error('Enter a positive USDC amount with at most 6 decimals.');
   const [a,b='']=value.split('.');const n=BigInt(a)*BigInt(1_000_000)+BigInt(b.padEnd(6,'0'));
-  if(n<=BigInt(0)||n>BigInt('18446744073709551615'))throw Error('Tutar u64 aralığında ve pozitif olmalı.');
+  if(n<=BigInt(0)||n>BigInt('18446744073709551615'))throw Error('Amount must be positive and within u64.');
   return new BN(n.toString());
 }
 export async function chainAgents(c:Connection,vault:PublicKey) {
@@ -49,7 +49,7 @@ export async function chainPayments(c:Connection,vault:PublicKey) {
   return rows.map(r=>({address:r.publicKey,account:r.account as unknown as PaymentAccount})).sort((a,b)=>b.account.createdAt.cmp(a.account.createdAt));
 }
 export async function agentInstruction(c:Connection,owner:PublicKey,vault:PublicKey,key:PublicKey,policy:ChainPolicy,existing=false) {
-  if(!PublicKey.isOnCurve(key.toBytes()))throw Error('Agent için imzalanabilir bir public key girin.');
+  if(!PublicKey.isOnCurve(key.toBytes()))throw Error('Enter a signable public key for the agent.');
   const p=chainProgram(c),agent=agentAddress(vault,key);
   return existing?p.methods.updateAgentPolicy(policy).accountsStrict({owner,vault,agent,guard:guardAddress(vault)}).instruction():p.methods.registerAgent(key,policy).accountsStrict({owner,vault,agent,guard:guardAddress(vault),systemProgram:SystemProgram.programId}).instruction();
 }
@@ -67,14 +67,14 @@ export async function submitInstruction(c:Connection,key:PublicKey,vault:PublicK
 /** The wallet signed and the transaction may still land: do not build a new one. */
 export class UnconfirmedTransactionError extends Error {
   constructor(readonly signature: string, readonly lastValidBlockHeight: number, cause?: unknown) {
-    super('İşlem sonucu henüz doğrulanamadı. Aynı işlemi yeniden oluşturmayın; sonucu kontrol edin.' + (cause instanceof Error ? ' ' + cause.message : ''));
+    super('Transaction result not verified yet. Do not recreate it; check the result.' + (cause instanceof Error ? ' ' + cause.message : ''));
     this.name = 'UnconfirmedTransactionError';
   }
 }
 /** The cluster executed the transaction and it failed; nothing changed on chain. */
 export class RejectedTransactionError extends Error {
   constructor(readonly signature: string, readonly detail: unknown) {
-    super('Zincir işlemi reddetti: ' + JSON.stringify(detail));
+    super('The chain rejected the transaction: ' + JSON.stringify(detail));
     this.name = 'RejectedTransactionError';
   }
 }
@@ -85,8 +85,8 @@ export async function sendOwnerTransaction(owner:PublicKey,instructions:Transact
   const tx=new Transaction({feePayer:owner,...block}).add(...instructions);
   const original=Transaction.populate(tx.compileMessage());
   const signed=await sign(tx);
-  if(!signed.signature||!signed.verifySignatures()||!signed.feePayer?.equals(owner))throw Error('Cüzdan işlem imzası geçersiz.');
-  const edit=walletEditError(original,signed);if(edit)throw Error(`${edit} İşlem gönderilmedi.`);
+  if(!signed.signature||!signed.verifySignatures()||!signed.feePayer?.equals(owner))throw Error('Invalid wallet transaction signature.');
+  const edit=walletEditError(original,signed);if(edit)throw Error(`${edit} The transaction was not sent.`);
   const signature=utils.bytes.bs58.encode(signed.signature); onSigned(signature,block.lastValidBlockHeight);
   try {
     await c.sendRawTransaction(signed.serialize(),{skipPreflight:false,maxRetries:3});
@@ -118,5 +118,5 @@ export function chainTime(value: BN): Date | null {
   return new Date(Number(seconds) * 1000);
 }
 export function displayTime(value: BN) {
-  return chainTime(value)?.toLocaleString('tr-TR', {timeZone: 'Europe/Istanbul'}) ?? '—';
+  return chainTime(value)?.toLocaleString('en-US', {timeZone: 'Europe/Istanbul'}) ?? '—';
 }

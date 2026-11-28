@@ -46,7 +46,7 @@ export async function inspectChain(c: Connection, config: ChainConfig = chainCon
   if (cached && cached.key === key && Date.now() - cached.at < INSPECT_TTL_MS) return cached.result as ReturnType<typeof inspectLocalnet>;
   const result = (async () => {
     if (config.network === 'devnet' && await c.getGenesisHash() !== DEVNET_GENESIS) {
-      throw new ChainMismatchError('RPC, beklenen Solana Devnet zincirine bağlı değil.');
+      throw new ChainMismatchError('The RPC is not connected to the expected Solana Devnet.');
     }
     return inspectLocalnet(c, configuredProgramId(config));
   })();
@@ -59,12 +59,12 @@ export function readChainVaults(c: Connection, owner: string) {
   return readVaults(c, owner, configuredProgramId());
 }
 
-/** Visible network label; 'Yapılandırma hatası' when the chain settings are invalid. */
+/** Visible network label; 'Configuration error' when the chain settings are invalid. */
 export const chainLabel = modeLabel();
 
 /** User-facing text for an error; replaces raw RPC rate-limit JSON with a short Turkish hint. */
 export function rpcErrorText(error: unknown, fallback: string) {
   const text = error instanceof Error ? error.message : '';
-  if (/\b429\b|rate limit|Too many requests/i.test(text)) return 'Solana ağ sunucusu şu an yoğun (istek sınırı). Birkaç saniye bekleyip Yenile’ye basın.';
+  if (/\b429\b|rate limit|Too many requests/i.test(text)) return 'The Solana network server is busy (rate limit). Wait a few seconds and press Refresh.';
   return text || fallback;
 }

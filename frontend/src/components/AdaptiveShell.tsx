@@ -50,38 +50,38 @@ const isDemo = environmentLabel === "Demo";
 
 const navigation = [
   {
-    name: "Ana Sayfa",
-    shortName: "Ana Sayfa",
+    name: "Home",
+    shortName: "Home",
     href: "/",
     icon: House,
   },
   {
-    name: "Param",
-    shortName: "Param",
+    name: "My Money",
+    shortName: "My Money",
     href: "/vault",
     icon: Wallet,
   },
   {
-    name: "Asistanlarım",
+    name: "My Agents",
     shortName: "Asistanlar",
     href: "/agents",
     icon: Bot,
   },
   {
-    name: "Güvenliğim",
-    shortName: "Güvenlik",
+    name: "Security",
+    shortName: "Security",
     href: "/policies",
     icon: ShieldCheck,
   },
-  { name: "Onaylarım", shortName: "Onaylar", href: "/approvals", icon: CheckCircle2 },
+  { name: "Approvals", shortName: "Approvals", href: "/approvals", icon: CheckCircle2 },
   {
-    name: "İşlemlerim",
-    shortName: "İşlemler",
+    name: "Transactions",
+    shortName: "Transactions",
     href: "/transactions",
     icon: History,
   },
   {
-    name: "Ayarlarım",
+    name: "Settings",
     shortName: "Ayarlar",
     href: "/settings",
     icon: Settings,
@@ -107,7 +107,7 @@ function ModeSelector({
         htmlFor={id}
         className="adaptive-small"
       >
-        Kullanım biçiminiz
+        Your view mode
       </label>
 
       <select
@@ -241,8 +241,8 @@ function isActive(href: string) {
 
           <p className="adaptive-description">
             {needsOnboarding
-              ? "Karşılama ekranı açılıyor..."
-              : "Tercihleriniz yükleniyor..."}
+              ? "Opening welcome screen..."
+              : "Loading your preferences..."}
           </p>
 
         </div>
@@ -290,7 +290,7 @@ const legacyPage = !adaptivePages.has(pathname);
         href="#main-content"
         className="adaptive-skip-link"
       >
-        Ana içeriğe geç
+        Skip to main content
       </a>
 
       {/* =================================
@@ -335,7 +335,7 @@ const legacyPage = !adaptivePages.has(pathname);
             className="adaptive-status"
             role="note"
             aria-label={`Ortam: ${environmentLabel}`}
-            title={environmentLabel === "Demo" ? "Demo modu: veriler tarayıcıda simüle edilir, zincire bağlanmaz." : `Solana ${environmentLabel}: yalnızca test USDC.`}
+            title={environmentLabel === "Demo" ? "Demo mode: data is simulated in the browser, not on chain." : `Solana ${environmentLabel}: test USDC only.`}
             style={{padding: "4px 10px", fontWeight: 700, whiteSpace: "nowrap"}}
           >
             {environmentLabel}
@@ -345,16 +345,16 @@ const legacyPage = !adaptivePages.has(pathname);
 
           <div className="adaptive-topbar-actions">
 
-            <Link href="/vault#wallet-connection" className="av-wallet-header-link" aria-label={connection ? "Bağlı cüzdanı yönet" : "Cüzdan ile bağlan"} onClick={closeMenus}>
+            <Link href="/vault#wallet-connection" className="av-wallet-header-link" aria-label={connection ? "Manage connected wallet" : "Connect wallet"} onClick={closeMenus}>
               {connection ? <CheckCircle2 size={19} aria-hidden="true" /> : <Wallet size={19} aria-hidden="true" />}
-              <span>{connection ? connection.name : "Cüzdan ile bağlan"}</span>
+              <span>{connection ? connection.name : "Connect wallet"}</span>
             </Link>
 
             {isDemo && <span className="adaptive-demo-label">
 
               <FlaskConical size={17} />
 
-              Demo hesabı
+              Demo account
 
             </span>}
 
@@ -363,8 +363,8 @@ const legacyPage = !adaptivePages.has(pathname);
               className="adaptive-icon-button"
               aria-label={
                 dark
-                  ? "Açık temaya geç"
-                  : "Koyu temaya geç"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
               }
               onClick={toggleAppearance}
             >
@@ -380,7 +380,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <button
               type="button"
               className="adaptive-icon-button"
-              aria-label="Yardım menüsü"
+              aria-label="Help menu"
               aria-expanded={helpOpen}
               aria-controls="adaptive-help-panel"
               onClick={() => {
@@ -410,23 +410,22 @@ const legacyPage = !adaptivePages.has(pathname);
           >
 
             <h2 className="adaptive-section-heading">
-              Nasıl yardımcı olabiliriz?
+              How can we help?
             </h2>
 
             <p className="adaptive-description">
 
-              Sentra ile paranızı,
-              dijital asistanlarınızı ve
-              güvenlik kurallarınızı
-              yönetebilirsiniz.
+              With Sentra you can manage your money,
+              your AI agents and
+              your security rules.
 
             </p>
 
             <p className="adaptive-small">
 
               {isDemo
-                ? "Finansal ekranlar demo ortamındadır. Cüzdan sahipliği gerçek mesaj imzasıyla doğrulanabilir; blockchain transferi yapılmaz."
-                : `Ekranlar Solana ${environmentLabel} ağındaki gerçek kontrata bağlıdır ve test USDC kullanır.`}
+                ? "Financial screens are in demo mode. Wallet ownership can be verified with a real message signature; no blockchain transfer is made."
+                : `Screens are connected to the real contract on Solana ${environmentLabel} and use test USDC.`}
 
             </p>
 
@@ -436,7 +435,7 @@ const legacyPage = !adaptivePages.has(pathname);
               className="adaptive-button adaptive-button-secondary"
             >
 
-              Kurulum rehberini aç
+              Open setup guide
 
               <ChevronRight size={18} />
 
@@ -470,7 +469,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <div className="adaptive-sidebar-inner">
 
             <p className="adaptive-sidebar-title">
-              MENÜ
+              MENU
             </p>
 
             <nav
@@ -537,23 +536,23 @@ const legacyPage = !adaptivePages.has(pathname);
                 <span style={{
                   fontWeight: 600,
                 }}>
-                  {isDemo ? "Demo ortamı" : `Solana ${environmentLabel}`}
+                  {isDemo ? "Demo environment" : `Solana ${environmentLabel}`}
                 </span>
 
               </div>
 
               <p className="adaptive-small">
 
-                Gerçek para kullanılmaz.
+                No real money is used.
 
               </p>
 
               {preferences.mode ===
                 "professional" && (
                   <p className="adaptive-small">
-                    Hedef ağ: Solana {isDemo ? "Devnet (demo)" : environmentLabel}
+                    Target network: Solana {isDemo ? "Devnet (demo)" : environmentLabel}
                     <br />
-                    {connection ? `Cüzdan bağlı: ${connection.name}` : "Cüzdan bağlı değil."}
+                    {connection ? `Wallet connected: ${connection.name}` : "No wallet connected."}
                   </p>
                 )}
 
@@ -607,7 +606,7 @@ const legacyPage = !adaptivePages.has(pathname);
                   <p style={{
                     fontWeight: 600,
                   }}>
-                    Tasarım geçişi devam ediyor
+                    Redesign in progress
                   </p>
 
                   <p
@@ -617,9 +616,9 @@ const legacyPage = !adaptivePages.has(pathname);
                     }}
                   >
 
-                    Bu sayfa henüz yeni tasarıma
-                    geçirilmedi. Mevcut özellikleri
-                    kullanmaya devam edebilirsiniz.
+                    This page has not moved to the new
+                    design yet. You can keep using
+                    its current features.
 
                   </p>
 
@@ -644,8 +643,8 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-small">
 
-              Herkes için finans.
-              Herkes için kontrol.
+              Finance for everyone.
+              Control for everyone.
 
             </p>
 
@@ -672,7 +671,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <button
             type="button"
             className="adaptive-mobile-menu-backdrop"
-            aria-label="Diğer menüsünü kapat"
+            aria-label="Close more menu"
             onClick={() =>
               setMobileMenuOpen(false)
             }
@@ -681,19 +680,19 @@ const legacyPage = !adaptivePages.has(pathname);
           <section
             id="adaptive-mobile-more"
             className="adaptive-mobile-more adaptive-stack"
-            aria-label="Diğer sayfalar"
+            aria-label="More pages"
           >
 
             <div className="adaptive-row adaptive-between">
 
               <h2 className="adaptive-section-heading">
-                Diğer
+                More
               </h2>
 
               <button
                 type="button"
                 className="adaptive-icon-button"
-                aria-label="Menüyü kapat"
+                aria-label="Close menu"
                 onClick={() =>
                   setMobileMenuOpen(false)
                 }
@@ -744,7 +743,7 @@ const legacyPage = !adaptivePages.has(pathname);
               </span>
 
               <span className="adaptive-grow">
-                Yeni görünüm tercihleri
+                New display preferences
               </span>
 
               <ChevronRight size={20} />
@@ -830,7 +829,7 @@ const legacyPage = !adaptivePages.has(pathname);
             </span>
 
             <span>
-              Diğer
+              More
             </span>
 
           </button>

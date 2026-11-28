@@ -88,6 +88,6 @@ export default function ChainAlerts() {
   const alerts = state && state.owner === owner ? state.alerts : [];
   if (!owner || !alerts.length || pathname === '/approvals') return null;
   return <div role="status" className="adaptive-status adaptive-status-warning" style={{marginBottom:'1rem'}}>
-    <span>{summarize(alerts)}. <Link href="/approvals">Onaylarım ekranını aç</Link></span>
+    <span>{summarize(alerts)}. <Link href="/approvals">Open Approvals</Link></span>
   </div>;
 }

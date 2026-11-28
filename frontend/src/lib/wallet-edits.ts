@@ -34,12 +34,12 @@ function accountFlags(tx: Transaction) {
 
 /** Returns null when the signed transaction is the original plus allowed wallet additions. */
 export function walletEditError(original: Transaction, signed: Transaction): string | null {
-  if (!original.feePayer || !signed.feePayer?.equals(original.feePayer)) return 'Cüzdan ödeyici hesabı değiştirdi.';
-  if (signed.recentBlockhash !== original.recentBlockhash) return 'Cüzdan işlem zamanlayıcısını (blockhash) değiştirdi.';
+  if (!original.feePayer || !signed.feePayer?.equals(original.feePayer)) return 'The wallet changed the fee payer.';
+  if (signed.recentBlockhash !== original.recentBlockhash) return 'The wallet changed the blockhash.';
   const mine = own(original), theirs = own(signed);
-  if (mine.length !== theirs.length || !mine.every((ix, i) => sameInstruction(ix, theirs[i]))) return 'Cüzdan işlemin talimatlarını değiştirdi.';
+  if (mine.length !== theirs.length || !mine.every((ix, i) => sameInstruction(ix, theirs[i]))) return 'The wallet changed the transaction instructions.';
   const before = accountFlags(original), after = accountFlags(signed);
-  if (after.signers.size !== before.signers.size || [...after.signers].some(s => !before.signers.has(s))) return 'Cüzdan işleme yeni imzacı ekledi.';
-  if ([...after.writable].some(w => !before.writable.has(w))) return 'Cüzdan işleme yazılabilir yeni hesap ekledi.';
+  if (after.signers.size !== before.signers.size || [...after.signers].some(s => !before.signers.has(s))) return 'The wallet added a new signer.';
+  if ([...after.writable].some(w => !before.writable.has(w))) return 'The wallet added a new writable account.';
   return null;
 }
