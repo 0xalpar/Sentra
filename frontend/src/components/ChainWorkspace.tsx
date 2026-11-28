@@ -249,16 +249,25 @@ function Workspace({view}: {view: View}) {
     </div>;
   };
 
+  const meter = (label: string, used: BN | bigint, limit: BN) => {
+    const u = BigInt(used.toString()), l = BigInt(limit.toString());
+    const pct = l > BigInt(0) ? Number((u * BigInt(100)) / l) : 0;
+    return <div className="sx-meter"><span>{label}: {display(u)} / {display(limit)}</span><div><i style={{width: Math.min(100, pct) + '%'}}/></div></div>;
+  };
+  const tone = (state: AgentState) => state === 'active' ? 'sx-ok' : state === 'paused' || state === 'needs_reactivation' ? 'sx-warn' : 'sx-bad';
   const agentCard = (row: Row<AgentAccount>, state: AgentState, body?: ReactNode) => <section key={row.address.toBase58()} className="adaptive-card adaptive-stack">
-    <strong>{agentStateText[state]}</strong>
-    <p>AgentID <code style={{overflowWrap: 'anywhere'}}>{row.address.toBase58()}</code></p>
-    <p>Public key <code style={{overflowWrap: 'anywhere'}}>{row.account.key.toBase58()}</code></p>
-    <p>Doğrulanmış ihlal {row.account.violations.toString()}/5 · Son nonce {row.account.lastNonce.toString()}</p>
-    <p>Bugün {display(BigInt(row.account.day.toString()) === today ? row.account.dailySpent : BigInt(0))} / {display(row.account.policy.dailyLimit)} · Toplam {display(row.account.totalSpent)} / {display(row.account.policy.totalLimit)} · İşlem başı {display(row.account.policy.maxTransfer)}</p>
+    <div className="adaptive-row" style={{justifyContent: 'space-between'}}>
+      <span className={'sx-badge ' + tone(state)}>{agentStateText[state]}</span>
+      <span className="adaptive-small">İhlal {row.account.violations.toString()}/5 · İşlem başı {display(row.account.policy.maxTransfer)}</span>
+    </div>
+    {meter('Bugün', BigInt(row.account.day.toString()) === today ? row.account.dailySpent : BigInt(0), row.account.policy.dailyLimit)}
+    {meter('Toplam', row.account.totalSpent, row.account.policy.totalLimit)}
+    <p className="adaptive-small">Public key <code>{row.account.key.toBase58()}</code></p>
+    <p className="adaptive-small">AgentID <code>{row.address.toBase58()}</code> · Son nonce {row.account.lastNonce.toString()}</p>
     {body}
   </section>;
 
-  return <div className="adaptive-stack">
+  return <div className="adaptive-stack sx-chain">
     <header><p className="adaptive-small">Solana {chainLabel} · test USDC · zincir verisi</p><h1 className="adaptive-heading">{headings[view]}</h1></header>
     {!owner && <WalletConnectionCard/>}
     {error && <p role="alert">{error}</p>}
@@ -282,16 +291,24 @@ function Workspace({view}: {view: View}) {
       </select></label>
       <button className={button} onClick={refresh}>Zincir verilerini yenile</button>
 
-      {view === 'home' && <section className="adaptive-card adaptive-stack">
-        <p>Kasa bakiyesi {display(activeVault.balanceUnits)}</p>
-        <p>Agent ödemeleri {guard.frozen ? 'acil durdurmada' : 'açık'}</p>
-        <p>Yetkili agent {count('active')} · Askıda {count('suspended')} · Yeniden etkinleştirme bekleyen {count('needs_reactivation')}</p>
-        <p>Bugünkü agent harcaması {display(spentToday)}</p>
-        <p>Onay bekleyen {approvable.length} · Reddedilen {allPayments.filter(p => p.account.status === PAYMENT.REJECTED).length} · Ödenen {allPayments.filter(p => p.account.status === PAYMENT.PAID).length}</p>
-        <Link href="/approvals">Onaylarım</Link>
-        <Link href="/vault">Param: kasa ve kasa hareketleri</Link>
-        <Link href="/transactions">İşlemlerim: agent ödeme kayıtları</Link>
-      </section>}
+      {view === 'home' && <>
+        <div className="sx-stats">
+          <div className="sx-stat sx-hero"><span>Kasa bakiyesi</span><strong>{display(activeVault.balanceUnits)}</strong>
+            <span className={'sx-badge ' + (guard.frozen ? 'sx-bad' : 'sx-ok')}>{guard.frozen ? 'Agent ödemeleri durduruldu' : 'Agent ödemeleri açık'}</span></div>
+          <div className="sx-stat"><span>Bugünkü harcama</span><strong>{display(spentToday)}</strong></div>
+          <div className="sx-stat"><span>Yetkili agent</span><strong>{count('active')}</strong></div>
+          <div className="sx-stat"><span>Askıda</span><strong>{count('suspended') + count('needs_reactivation')}</strong></div>
+          <div className="sx-stat"><span>Onay bekleyen</span><strong>{approvable.length}</strong></div>
+          <div className="sx-stat"><span>Ödenen</span><strong>{allPayments.filter(p => p.account.status === PAYMENT.PAID).length}</strong></div>
+          <div className="sx-stat"><span>Reddedilen</span><strong>{allPayments.filter(p => p.account.status === PAYMENT.REJECTED).length}</strong></div>
+        </div>
+        <div className="sx-links">
+          <Link href="/approvals" className={'adaptive-button ' + (approvable.length ? 'adaptive-button-primary' : 'adaptive-button-secondary')}>Onaylarım{approvable.length ? ` (${approvable.length})` : ''}</Link>
+          <Link href="/vault" className={button}>Param</Link>
+          <Link href="/agents" className={button}>Asistanlarım</Link>
+          <Link href="/transactions" className={button}>İşlemlerim</Link>
+        </div>
+      </>}
 
       {view === 'agents' && <>
         {policyForm()}

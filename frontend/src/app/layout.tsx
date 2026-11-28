@@ -27,6 +27,7 @@ import AdaptiveShell
 import "./globals.css";
 import "./adaptive.css";
 import "./adaptive-shell.css";
+import "./chain.css";
 import "./wallet-connection.css";
 
 /* ==========================================

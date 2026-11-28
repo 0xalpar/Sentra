@@ -125,7 +125,7 @@ function OwnerVault() {
     void execute(kind,async(c,key)=>({instructions:await vaultTransfer(c,key,new PublicKey(address),kind,amount.trim().replace(',','.'))}));
   }
 
-  return <div className="adaptive-stack">
+  return <div className="adaptive-stack sx-chain">
     <header><p className="adaptive-small">Solana {chainLabel} · test USDC</p><h1 className="adaptive-heading">Param</h1></header>
     {!owner && <WalletConnectionCard/>}
     {owner && <>
@@ -135,7 +135,7 @@ function OwnerVault() {
       </div>
       {mine && <section className="adaptive-card adaptive-stack" aria-label="Cüzdanım">
         <h2 className="adaptive-section-heading">Cüzdanım</h2>
-        <p>{preferences.hideBalance?'••••':`${mine.sol.toLocaleString('tr-TR',{maximumFractionDigits:4})} SOL · ${mine.usdc ?? '0'} test USDC`}</p>
+        <div className="sx-stats"><div className="sx-stat"><span>SOL</span><strong>{preferences.hideBalance?'••••':mine.sol.toLocaleString('tr-TR',{maximumFractionDigits:4})}</strong></div><div className="sx-stat"><span>Test USDC</span><strong>{preferences.hideBalance?'••••':mine.usdc ?? '0'}</strong></div></div>
         <p className="adaptive-small">İşlem ücretleri SOL ile ödenir; kasa test USDC tutar.</p>
         {testnet && (needsSol||needsUsdc) && <>
           <p className="adaptive-small">{needsSol&&needsUsdc?'Başlamak için önce test SOL, sonra test USDC alın.':needsSol?'İşlem ücreti için test SOL alın.':'Kasaya yatırmak için test USDC alın.'} Açılan sayfada ağ olarak <strong>Solana Devnet</strong> seçip cüzdan adresinizi yapıştırın, sonra burada Yenile’ye basın.</p>
@@ -167,10 +167,10 @@ function OwnerVault() {
           <label>Kasa <select className="adaptive-input" value={vault.address} disabled={busy||!!pending} onChange={e=>{setSelected(e.target.value);setAmount('');}}>
             {vaults!.map(v=><option value={v.address} key={v.address}>Kasa #{v.id}</option>)}
           </select></label>
-          <strong>Kasa bakiyesi {preferences.hideBalance?'••••':vault.balance+' test USDC'}</strong>
-          <p>Agent ödemeleri {vault.agentStop?'acil durdurmada (para yatırma ve kendi cüzdanınıza çekme açık)':'açık'}</p>
+          <div className="sx-stat sx-hero"><span>Kasa bakiyesi</span><strong>{preferences.hideBalance?'••••':vault.balance+' test USDC'}</strong></div>
+          <span className={'sx-badge '+(vault.agentStop?'sx-bad':'sx-ok')}>{vault.agentStop?'Agent ödemeleri durduruldu (yatırma ve çekme açık)':'Agent ödemeleri açık'}</span>
           <code style={{overflowWrap:'anywhere'}}>{vault.address}</code>
-          <Link href="/policies">Agent ödemelerini Güvenliğim ekranından yönet</Link>
+          <Link href="/policies" className={button}>Agent ödemelerini yönet</Link>
         </div>
         <form className="adaptive-card adaptive-stack" onSubmit={submit}>
           <label>İşlem <select className="adaptive-input" value={kind} disabled={busy} onChange={e=>setKind(e.target.value==='withdraw'?'withdraw':'deposit')}>
