@@ -2,7 +2,7 @@
 
 AI agent’ları ile kullanıcının Solana cüzdanı arasında duran, kurallarla korunan bir kasa. Hackathon MVP’sidir; yalnızca Localnet ve Devnet üzerinde test USDC ile çalışır. Bağımsız güvenlik denetimi yapılmamıştır ve Mainnet’e dağıtılmamıştır.
 
-> **Kanıtlanan seviye:** local MVP (kod ve birim/rota testleri). Devnet dağıtımı ve barındırılan demo henüz yapılmadı; [Devnet’e çıkış](#devnete-çıkış) bölümündeki manuel adımları bekliyor.
+> **Kanıtlanan seviye:** local MVP — SBF derlemesi ve tüm Localnet validator testleri GitHub Actions’ta geçiyor. Devnet’e dağıtılmadı ve barındırılan demo yok: program ID hâlâ yer tutucu; ekip anahtarıyla [Devnet’e çıkış](#devnete-çıkış) adımları bekleniyor.
 
 ## Problem ve çözüm
 
@@ -76,7 +76,7 @@ cd frontend && npm ci && cp .env.example .env.local && npm run dev   # demo modu
 ```bash
 cd smart-contract
 docker compose up -d --build
-docker compose exec chain bash docker/build.sh        # SBF derlemesi; ilk seferde yerel program anahtarı üretir ve anchor keys sync çalıştırır
+docker compose exec chain bash docker/build.sh        # SBF (platform-tools v1.52) + IDL; ilk seferde yerel program anahtarı üretir ve anchor keys sync çalıştırır
 docker compose exec chain bash docker/local-test.sh   # tek kullanımlık ledger: vault, firewall ve uç durum testleri
 docker compose exec chain bash docker/local-start.sh  # arayüz için kalıcı ledger (RPC 127.0.0.1:8899)
 ```
@@ -135,14 +135,19 @@ VAULTGUARD_NETWORK=devnet VAULTGUARD_PROGRAM_ID=<id> VAULTGUARD_API_URL=https://
 
 ## Testler
 
-| Komut | Kapsam | Bu dalda çalıştırıldı mı |
+| Komut | Kapsam | Sonuç (CI, `validator.yml` ve `checks.yml`) |
 | --- | --- | --- |
-| `cd frontend && npm run typecheck && npx eslint src && npm test` | Tip, lint; demo politika, uyarılar, cüzdan imzası, API rotaları, yapılandırma, bekleyen işlem kurtarma, işlem boyutu, ret günlüğü, Privacy Lab (63 test) | Evet |
-| `cd frontend && npx next build` (demo ve Devnet ayarlarıyla) | Production build | Hayır (CI’da) |
-| `cd smart-contract && npm run test:unit` | Agent CLI (çevrimdışı, 7 test) | Evet |
-| `cargo test --locked -p agentvault` | Rust birim testleri (11 test) | Karar/durum/talep fonksiyonları birebir kopyalanıp derlendi ve geçti; Anchor ile tam derleme CI’da |
-| `docker/local-test.sh` | SBF derlemesi + validator: vault, firewall, uç durumlar | Hayır (`validator.yml` veya yerelde Docker) |
-| `node smart-contract/scripts/check-program-id.cjs` | Program ID / IDL tutarlılığı | Evet |
+| `cd frontend && npm run typecheck && npx eslint src && npm test` | Tip, lint; demo politika, uyarılar, cüzdan imzası, API rotaları, yapılandırma, bekleyen işlem kurtarma, işlem boyutu, ret günlüğü, Privacy Lab | 63/63 geçti, lint temiz |
+| `npx next build` (demo ve Devnet ayarlarıyla) | Production build | İkisi de geçti |
+| `npm audit --audit-level=high` (frontend, smart-contract) | Bağımlılık açıkları | 0 açık |
+| `cargo fmt --check`, `cargo test --locked -p agentvault`, clippy | Rust biçim, 12 birim testi, doğruluk/şüpheli lint’ler | Geçti |
+| `cargo audit` | RustSec | 0 açık; 3 bilinen uyarı (`bincode`, `libsecp256k1`, `rand`) |
+| `cd smart-contract && npm run test:unit` | Agent CLI (çevrimdışı) | 7/7 geçti |
+| `docker/build.sh` | SBF derlemesi (platform-tools v1.52) + IDL | Geçti; derlenen IDL frontend IDL’iyle aynı |
+| `docker/local-test.sh` | Tek kullanımlık validator: vault, firewall, uç durumlar | 17/17 alt test geçti |
+| `node smart-contract/scripts/check-program-id.cjs` | Program ID / IDL tutarlılığı | Geçti |
+
+Gerçek API → receipt → GET zinciri ve Phantom/Solflare akışları Devnet duman testinde elle doğrulanacak; API rota testleri gerçek imzalı işlemlerle sahte RPC üzerinde çalışır.
 
 Model içeren bir agent çalıştırıcısı bu repoda olmadığı için model düzeyinde prompt injection testi yapılmamıştır; etiketin ve API metninin kontrat kararına katılmadığı test edilmiştir.
 

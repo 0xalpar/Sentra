@@ -31,4 +31,6 @@ if (problems.length) {
   console.error('Program ID / IDL drift:\n- ' + problems.join('\n- '));
   process.exit(1);
 }
-console.log(`Program ID ${declared} is consistent across lib.rs, Anchor.toml, the frontend IDL and .env.example.`);
+console.log(process.argv.includes('--ignore-address')
+  ? 'Built IDL interface matches frontend/src/idl/agentvault.json (address not compared).'
+  : `Program ID ${declared} is consistent across lib.rs, Anchor.toml, the frontend IDL and .env.example.`);
