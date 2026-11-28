@@ -11,11 +11,13 @@ function associatedToken(owner: PublicKey) {
   return PublicKey.findProgramAddressSync([owner.toBuffer(),TOKEN_PROGRAM_ID.toBuffer(),USDC_MINT.toBuffer()],ASSOCIATED_TOKEN_PROGRAM_ID)[0];
 }
 export const reasonText = ['Tamamlandı','Talep süresi doldu','Agent yetkili değil','Agent ödemeleri durduruldu','Tutar pozitif olmalı','Yasaklı alıcı','İşlem başına limit','Günlük limit','Toplam limit','Yetersiz bakiye','Kullanıcı onayı bekleniyor','Kullanıcı reddetti'];
-export const agentStatusText = ['Yetkili','Duraklatıldı','Kullanıcı onayı bekliyor','Yetki iptal edildi'];
+export const agentStatusText = ['Yetkili','Duraklatıldı','Askıya alındı','Yetki iptal edildi'];
+export const AGENT = {ACTIVE:0, PAUSED:1, SUSPENDED:2, REVOKED:3} as const;
+export const PAYMENT = {PENDING:0, PAID:1, REJECTED:2, EXPIRED:3} as const;
 export const paymentStatusText = ['Onay bekliyor','Tamamlandı','Reddedildi','Süresi doldu'];
 export type ChainPolicy = {dailyLimit: BN; maxTransfer: BN; totalLimit: BN; allowlist: PublicKey[]; denylist: PublicKey[]};
 export type AgentAccount = {vault:PublicKey; key:PublicKey; status:number; epoch:BN; lastNonce:BN; day:BN; dailySpent:BN; totalSpent:BN; violations:BN; policy:ChainPolicy};
-export type PaymentAccount = {agent:PublicKey; vault:PublicKey; recipient:PublicKey; recipientLabel:string; amount:BN; nonce:BN; expiresAt:BN; createdAt:BN; resolvedAt:BN; status:number; reason:number};
+export type PaymentAccount = {agent:PublicKey; vault:PublicKey; recipient:PublicKey; recipientLabel:string; amount:BN; nonce:BN; expiresAt:BN; epoch:BN; createdAt:BN; resolvedAt:BN; status:number; reason:number};
 export function accounts(c: Connection) {
   return chainProgram(c).account as unknown as {
     vaultGuard: AccountClient<Idl, never, never, {epoch: BN; frozen: boolean}>;
@@ -61,22 +63,58 @@ export async function submitInstruction(c:Connection,key:PublicKey,vault:PublicK
   const instruction=await chainProgram(c).methods.submitPayment(nonce,amount,expiresAt,recipientLabel).accountsStrict({agentSigner:key,vault,agent,guard:guardAddress(vault),request,mint:USDC_MINT,vaultToken:associatedToken(vault),recipient,recipientToken:associatedToken(recipient),tokenProgram:TOKEN_PROGRAM_ID,associatedTokenProgram:ASSOCIATED_TOKEN_PROGRAM_ID,systemProgram:SystemProgram.programId}).instruction();
   return {instruction,request};
 }
+/** The wallet signed and the transaction may still land: do not build a new one. */
+export class UnconfirmedTransactionError extends Error {
+  constructor(readonly signature: string, readonly lastValidBlockHeight: number, cause?: unknown) {
+    super('İşlem sonucu henüz doğrulanamadı. Aynı işlemi yeniden oluşturmayın; sonucu kontrol edin.' + (cause instanceof Error ? ' ' + cause.message : ''));
+    this.name = 'UnconfirmedTransactionError';
+  }
+}
+/** The cluster executed the transaction and it failed; nothing changed on chain. */
+export class RejectedTransactionError extends Error {
+  constructor(readonly signature: string, readonly detail: unknown) {
+    super('Zincir işlemi reddetti: ' + JSON.stringify(detail));
+    this.name = 'RejectedTransactionError';
+  }
+}
+
 export async function sendOwnerTransaction(owner:PublicKey,instructions:TransactionInstruction[],sign:(tx:Transaction)=>Promise<Transaction>,onSigned:(signature:string,lastValidBlockHeight:number)=>void) {
   const c=chainConnection();await inspectChain(c);
   const block=await c.getLatestBlockhash('confirmed');
   const tx=new Transaction({feePayer:owner,...block}).add(...instructions);
   const signed=await sign(tx);
-  if(!signed.signature||!signed.verifySignatures())throw Error('Cüzdan işlem imzası geçersiz.');
+  if(!signed.signature||!signed.verifySignatures()||!signed.feePayer?.equals(owner))throw Error('Cüzdan işlem imzası geçersiz.');
+  if(!signed.serializeMessage().equals(tx.serializeMessage()))throw Error('Cüzdan işlemi değiştirdi; gönderilmedi.');
   const signature=utils.bytes.bs58.encode(signed.signature); onSigned(signature,block.lastValidBlockHeight);
   try {
     await c.sendRawTransaction(signed.serialize(),{skipPreflight:false,maxRetries:3});
     const result=await c.confirmTransaction({...block,signature},'confirmed');
-    if(result.value.err)throw Error(JSON.stringify(result.value.err));
+    if(result.value.err)throw new RejectedTransactionError(signature,result.value.err);
     return signature;
   }catch(error){
+    if(error instanceof RejectedTransactionError)throw error;
     const result=await c.getSignatureStatus(signature,{searchTransactionHistory:true}).catch(()=>null);
-    if(result?.value?.err)throw Error(`Zincir işlemi reddetti: ${JSON.stringify(result.value.err)}`);
+    if(result?.value?.err)throw new RejectedTransactionError(signature,result.value.err);
     if(result?.value?.confirmationStatus==='confirmed'||result?.value?.confirmationStatus==='finalized')return signature;
-    throw Error(`İşlem sonucu henüz doğrulanamadı. Aynı işlemi yeniden oluşturmayın; imzayı geçmişten kontrol edin. ${error instanceof Error?error.message:''}`);
+    if(!result?.value && isPreflightFailure(error))throw new RejectedTransactionError(signature,preflightDetail(error));
+    throw new UnconfirmedTransactionError(signature,block.lastValidBlockHeight,error);
   }
+}
+
+function isPreflightFailure(error: unknown) {
+  return error instanceof Error && /Transaction simulation failed/i.test(error.message);
+}
+function preflightDetail(error: unknown) {
+  const logs = (error as {logs?: string[]}).logs ?? (error as {transactionError?: {logs?: string[]}}).transactionError?.logs;
+  return logs?.find(line => line.includes('Error Code:'))?.replace(/^Program log: /, '') ?? (error as Error).message.slice(0, 200);
+}
+
+/** Unix seconds from an i64 field. Out-of-range values return null instead of a wrong date. */
+export function chainTime(value: BN): Date | null {
+  const seconds = BigInt(value.toString());
+  if (seconds <= BigInt(0) || seconds > BigInt(8_640_000_000_000)) return null;
+  return new Date(Number(seconds) * 1000);
+}
+export function displayTime(value: BN) {
+  return chainTime(value)?.toLocaleString('tr-TR', {timeZone: 'Europe/Istanbul'}) ?? '—';
 }

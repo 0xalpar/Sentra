@@ -1,27 +1,20 @@
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {PublicKey, type TransactionInstruction} from '@solana/web3.js';
 import Link from 'next/link';
 import {useWalletConnection} from './WalletProvider';
 import WalletConnectionCard from './WalletConnectionCard';
 import {useAdaptive} from './AdaptiveProvider';
-import {chainConnection, chainLabel, chainNetwork, inspectChain, readChainVaults} from '../lib/chain-network';
-import {sendOwnerTransaction} from '../lib/chain-client';
+import {chainConnection, chainLabel, inspectChain, readChainVaults} from '../lib/chain-network';
+import {RejectedTransactionError, sendOwnerTransaction, UnconfirmedTransactionError} from '../lib/chain-client';
+import {clearPending, savePending, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
+import {chainConfig, explorerUrl} from '../lib/runtime-config';
+import {usePendingTx} from './usePendingTx';
 import {formatUnits} from '../lib/agentvault-localnet';
 import {initializeVault, vaultMovements, vaultTransfer} from '../lib/chain-vault';
 
 type Vault = Awaited<ReturnType<typeof readChainVaults>>[number];
 type Movement = Awaited<ReturnType<typeof vaultMovements>>[number];
 const button = 'adaptive-button adaptive-button-secondary';
-
-type Pending = {signature:string;lastValidBlockHeight:number};
-
-function readPending(key:string):Pending|undefined {
-  try {
-    const raw=sessionStorage.getItem(key);
-    const item:Pending|null=raw?JSON.parse(raw):null;
-    if(item && /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(item.signature) && Number.isSafeInteger(item.lastValidBlockHeight) && item.lastValidBlockHeight>0) return item;
-  } catch { /* Storage may be unavailable. In-memory checks remain active. */ }
-}
 
 export default function ChainVault() {
   const {connection} = useWalletConnection();
@@ -41,22 +34,19 @@ function OwnerVault() {
   const [kind,setKind] = useState<'deposit'|'withdraw'>('deposit');
   const [amount,setAmount] = useState('');
   const [busy,setBusy] = useState(false);
-  const storageKey = 'vaultguard:vault-pending:'+chainNetwork+':'+owner;
-  const [pending,setPending] = useState<Pending|undefined>(()=>owner?readPending(storageKey):undefined);
-  const [signature,setSignature] = useState(pending?.signature ?? '');
+  const config = chainConfig();
+  const [signature,setSignature] = useState('');
+  const onSettled = useCallback((outcome: Exclude<PendingOutcome,'unknown'>, item: PendingTx)=>{
+    setSignature(item.signature);
+    setNotice(outcome==='confirmed'?'İşlem zincirde onaylandı.':outcome==='failed'?'İşlem zincirde reddedildi; değişiklik yapılmadı.':'İşlemin geçerlilik süresi doldu; zincire işlenmedi.');
+    setRefresh(n=>n+1);
+  },[]);
+  const {pending,scope,check} = usePendingTx(owner,onSettled);
   const [checking,setChecking] = useState(false);
   const lock = useRef(false);
   const vaults = snapshot?.owner===owner ? snapshot?.vaults : undefined;
   const vault = vaults?.find(v=>v.address===selected) ?? vaults?.[0];
   const address = vault?.address;
-
-  function remember(item?:Pending) {
-    setPending(item);
-    try {
-      if(item) sessionStorage.setItem(storageKey,JSON.stringify(item));
-      else sessionStorage.removeItem(storageKey);
-    } catch { /* In-memory checks remain active. */ }
-  }
 
   useEffect(()=>{
     if(!owner) return;
@@ -88,33 +78,34 @@ function OwnerVault() {
     return ()=>{active=false;};
   },[owner,address,refresh]);
 
-  async function execute(build:(c:ReturnType<typeof chainConnection>,owner:PublicKey)=>Promise<{instructions:TransactionInstruction[];vault?:PublicKey}>) {
-    if(!owner || lock.current || pending) return;
+  async function execute(action:'initialize_vault'|'deposit'|'withdraw',build:(c:ReturnType<typeof chainConnection>,owner:PublicKey)=>Promise<{instructions:TransactionInstruction[];vault?:PublicKey}>) {
+    if(!owner || !scope || lock.current || pending) return;
     lock.current=true;setBusy(true);setNotice('');setSignature('');
     try {
       const c=chainConnection();
       const key=new PublicKey(owner);
       const result=await build(c,key);
-      await sendOwnerTransaction(key,result.instructions,signTransaction,(signature,lastValidBlockHeight)=>{
+      const target=result.vault?.toBase58() ?? address ?? null;
+      const sig=await sendOwnerTransaction(key,result.instructions,signTransaction,(signature,lastValidBlockHeight)=>{
         setSignature(signature);
-        remember({signature,lastValidBlockHeight});
+        savePending({signature,lastValidBlockHeight,action,network:config.network,programId:config.programId,owner,vault:target,createdAt:Date.now()});
       });
-      remember();
+      clearPending(scope);
+      setSignature(sig);
       if(result.vault) setSelected(result.vault.toBase58());
       setAmount('');
       setNotice('İşlem zincirde onaylandı.');
-      setRefresh(n=>n+1);
     } catch(e) {
-      const message=e instanceof Error?e.message:'İşlem tamamlanamadı.';
-      if (!message.includes('henüz doğrulanamadı')) remember();
-      setNotice(message);
-    } finally {lock.current=false;setBusy(false);}
+      if(e instanceof RejectedTransactionError) clearPending(scope);
+      if(!(e instanceof UnconfirmedTransactionError) && !(e instanceof RejectedTransactionError)) setSignature('');
+      setNotice(e instanceof Error?e.message:'İşlem tamamlanamadı.');
+    } finally {lock.current=false;setBusy(false);setRefresh(n=>n+1);}
   }
 
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!address) return;
-    void execute(async(c,key)=>({instructions:await vaultTransfer(c,key,new PublicKey(address),kind,amount.trim().replace(',','.'))}));
+    void execute(kind,async(c,key)=>({instructions:await vaultTransfer(c,key,new PublicKey(address),kind,amount.trim().replace(',','.'))}));
   }
 
   return <div className="adaptive-stack">
@@ -122,40 +113,32 @@ function OwnerVault() {
     {!owner && <WalletConnectionCard/>}
     {owner && <>
       <div className="adaptive-row">
-        <button className={button} disabled={busy||!!pending||!vaults} onClick={()=>void execute(initializeVault)}>Kasa oluştur</button>
+        <button className={button} disabled={busy||!!pending||!vaults} onClick={()=>void execute('initialize_vault',initializeVault)}>Kasa oluştur</button>
         <button className={button} disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Yenile</button>
       </div>
       {error && <p role="alert">{error}</p>}
       {!vaults && !error && <p role="status">Kasalar yükleniyor…</p>}
       {vaults?.length===0 && <p>Bu cüzdan için henüz kasa bulunamadı.</p>}
       {notice && <p role="status">{notice}</p>}
-      {signature && <p style={{overflowWrap:'anywhere'}}>İşlem imzası {chainNetwork==='devnet'
-        ? <a href={'https://explorer.solana.com/tx/'+signature+'?cluster=devnet'} target="_blank" rel="noreferrer">{signature}</a>
-        : <code>{signature}</code>}</p>}
-      {pending && <button className={button} disabled={busy||checking} onClick={async()=>{
-        setChecking(true);
-        try {
-          const c=chainConnection();
-          const height=await c.getBlockHeight('finalized');
-          const {value}=await c.getSignatureStatus(pending.signature,{searchTransactionHistory:true});
-          if (value?.err || value?.confirmationStatus==='confirmed' || value?.confirmationStatus==='finalized') {
-            remember();
-            setNotice(value?.err?'İşlem zincirde reddedildi.':'İşlem zincirde onaylandı.');
-            setRefresh(n=>n+1);
-          } else if(!value && height>pending.lastValidBlockHeight) {
-            remember();
-            setNotice('İşlemin geçerlilik süresi doldu. Bakiye ve geçmiş yenilendi.');
-            setRefresh(n=>n+1);
-          } else setNotice('İşlem sonucu doğrulanıyor.');
-        } catch {setNotice('RPC erişilemiyor.');}
-        finally {setChecking(false);}
-      }}>İşlem sonucunu kontrol et</button>}
+      {signature && <p style={{overflowWrap:'anywhere'}}>İşlem imzası <a href={explorerUrl('tx',signature,config)} target="_blank" rel="noreferrer">{signature}</a></p>}
+      {pending && <section className="adaptive-card adaptive-stack" role="status">
+        <strong>Sonucu bilinmeyen işlem var</strong>
+        <p>Sonuçlanana veya geçerlilik süresi dolana kadar yeni işlem başlatılamaz. Sayfa yenilense de kontrol sürer.</p>
+        <a href={explorerUrl('tx',pending.signature,config)} target="_blank" rel="noreferrer"><code style={{overflowWrap:'anywhere'}}>{pending.signature}</code></a>
+        <button className={button} disabled={busy||checking} onClick={async()=>{
+          setChecking(true);
+          try { if(await check()==='unknown') setNotice('Zincir sonucu henüz kesinleşmedi; yeni işlem oluşturmayın.'); }
+          catch {setNotice('RPC erişilemiyor; işlem kilidi korunuyor.');}
+          finally {setChecking(false);}
+        }}>İşlem sonucunu kontrol et</button>
+      </section>}
       {vault && <>
         <div className="adaptive-card adaptive-stack">
-          <label>Kasa <select className="adaptive-input" value={vault.address} disabled={busy} onChange={e=>{setSelected(e.target.value);setAmount('');}}>
+          <label>Kasa <select className="adaptive-input" value={vault.address} disabled={busy||!!pending} onChange={e=>{setSelected(e.target.value);setAmount('');}}>
             {vaults!.map(v=><option value={v.address} key={v.address}>Kasa #{v.id}</option>)}
           </select></label>
           <strong>Kasa bakiyesi {preferences.hideBalance?'••••':vault.balance+' test USDC'}</strong>
+          <p>Agent ödemeleri {vault.agentStop?'acil durdurmada (para yatırma ve kendi cüzdanınıza çekme açık)':'açık'}</p>
           <code style={{overflowWrap:'anywhere'}}>{vault.address}</code>
           <Link href="/policies">Agent ödemelerini Güvenliğim ekranından yönet</Link>
         </div>
@@ -169,11 +152,12 @@ function OwnerVault() {
         <section className="adaptive-card adaptive-stack">
           <h2 className="adaptive-section-heading">Son kasa hareketleri</h2>
           {!history || history.vault!==address ? <p>Hareketler yükleniyor…</p> : history.error ? <p role="alert">{history.error}</p> : <>
+            <p className="adaptive-small">Yalnızca kasa adresinin son 15 zincir işlemi taranır; daha eski hareketler için kasayı explorer’da açın: <a href={explorerUrl('address',vault.address,config)} target="_blank" rel="noreferrer">explorer</a>.</p>
             {history.rows?.length===0 && <p>Son 15 zincir işlemi içinde kasa hareketi bulunamadı.</p>}
             {history.rows?.map((row,i)=><article key={row.signature+i} className="adaptive-card-soft adaptive-stack">
               <strong>{row.label}{row.amount!==undefined && !preferences.hideBalance?' · '+formatUnits(BigInt(row.amount))+' test USDC':''}</strong>
               {row.time && <p>{new Date(row.time*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</p>}
-              <code style={{overflowWrap:'anywhere'}}>{row.signature}</code>
+              <a href={explorerUrl('tx',row.signature,config)} target="_blank" rel="noreferrer"><code style={{overflowWrap:'anywhere'}}>{row.signature}</code></a>
             </article>)}
           </>}
         </section>
