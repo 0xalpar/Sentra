@@ -1,4 +1,6 @@
-# AgentVault — Docker Desktop / Aşama 13A
+# VaultGuard sözleşmesi — Docker Desktop kurulumu
+
+Genel bakış, güven sınırları, Devnet adımları ve testler için kök [README](../README.md).
 
 Bu paket Windows + Docker Desktop içindir. Önceki cüzdan entegrasyonu frontend'de aynen kalır. Ubuntu/WSL dağıtımı kurmak gerekmez; Docker Desktop Linux konteynerleri için WSL2 veya desteklenen Windows sürümlerinde Hyper-V kullanabilir. Debian tabanlı konteyner içinde Node 22, Rust 1.89.0, Solana CLI 2.3.0 ve Anchor 0.32.1 kurulur. x86-64 hedeflenir. Bunlar uyumluluk için seçilmiş sürümlerdir, en yeni sürüm iddiası yoktur.
 
@@ -40,8 +42,10 @@ Program ID'si ve IDL'yi ileride frontend'e alacağız; program keypair veya test
 
 ## Kapsam
 
-`initialize_vault`: kullanıcı imzasıyla vault PDA ve mint'e bağlı ATA. Bir kullanıcı birden çok kasa ID'si kullanabilir. `deposit`: sahibin USDC ATA'sından kasa ATA'sına giriş. `withdraw`: sadece sahibi, PDA imzalı CPI ile kendi ATA'sına çekebilir. `set_frozen`: sadece sahibi, agent ödeme durdurma bayrağını değiştirir. Sahibin yatırma ve kendi ATA hesabına çekme işlemleri açık kalır. Mevcut programda agent ödeme instruction’ı henüz yoktur; eklendiğinde bu bayrağı kontrol etmesi zorunludur. Program seviyesi freeze, SPL token freeze authority değildir. USDC hesabı gerçek bakiyenin kaynağıdır. VaultCreated, VaultMovement, VaultFreezeChanged olayları yayılır. Owner public key ile kasalar bulunabilir. Program Devnet USDC mint adresini sabitler; yerel validator'da aynı adreste oluşturulan test tokenı gerçek USDC değildir. Gerçek Devnet dağıtımı, frontend'e bağlantı, agent yetkileri ve imzalı talep doğrulaması bu aşamada yoktur. Frontend'deki gerçek kasa oluşturma butonu kapalı kalır. Üretim amaçlı kullanma.
+Program: `initialize_vault`, `deposit`, `withdraw` (yalnızca sahibin kendi hesabına), `register_agent`, `update_agent_policy`, `set_agent_status`, `set_agent_emergency`, `submit_payment`, `resolve_payment`. Acil durdurmanın tek kaynağı koruma (guard) hesabıdır; eski `set_frozen` kaldırıldı. Kurallar ve sıra için kök README’deki “Mimari ve güven sınırları”.
+
+Program yalnızca Circle Devnet USDC mint adresini (6 ondalık) kabul eder. Yerel validator’da aynı adreste oluşturulan test tokeni gerçek USDC değildir. Üretim amaçlı kullanmayın.
 
 ## Doğrulama durumu
 
-Docker çalıştırma ortamı olmadığı için imaj build'i, Rust/SBF derlemesi ve validator testleri burada çalıştırılmadı. Bu paket test edilmesi gereken geliştirme taslağıdır. İlk yerel hata çıktısını paylaşırken private key, seed phrase veya keypair içeriği paylaşma. Sürümler ve bağımlılıklar derleme sırasında ayrıca doğrulanmalıdır.
+`docker/local-test.sh` SBF derlemesini ve `tests/vault.test.cjs`, `tests/firewall.test.cjs`, `tests/firewall-edges.test.cjs` validator testlerini tek kullanımlık ledger üzerinde çalıştırır. GitHub Actions’taki `validator.yml` aynı adımları çalıştırır. Hangi testin hangi ortamda çalıştırıldığı kök README’deki “Testler” tablosundadır. Hata çıktısı paylaşırken private key, seed phrase veya keypair içeriği paylaşmayın.

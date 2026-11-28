@@ -1,10 +1,12 @@
 # VaultGuard agent ödemeleri
 
+API şeması, durum kodları ve CLI çıkış kodları için kök [README](../README.md#agent-api). Bu sayfa akışın ayrıntılarını ve geçmiş doğrulama notlarını içerir.
+
 Bu geliştirme akışı mevcut Solana Localnet kasalarını kullanır. Testnet mint adresini paylaşan yerel test tokeni ile çalışır. Frontend zincir görünümünü açmak için `NEXT_PUBLIC_VAULTGUARD_MODE=chain`, ödeme API’sini açmak için `VAULTGUARD_AGENT_API=localnet` kullanılır. Frontend’in mevcut RPC, program ID ve mint ayarları çalışan yerel ortama ve IDL’ye uymalıdır.
 
 1. Cüzdanı bağla. Asistanlarım ekranında kasayı seç, agent public key’ini gir ve ilk harcama politikasını cüzdanla imzala.
 2. AgentID olarak kasa ve agent public key’inden türeyen zincir hesabı adresi gösterilir. Agentın işlem hesabı masrafları için yerel test SOL gerekir.
-3. Agent, nonce ve son geçerliliği olan Solana ödeme işlemini kendi anahtarıyla imzalar. Yerel örnek komut `node scripts/submit-agent-payment.cjs <agent-keypair-file> <vault> <recipient> <micro-USDC> <nonce> <recipient-label>`. Örneğin `1000000` bir test USDC’dir. Nonce bu kayıtta artan pozitif tam sayıdır.
+3. Agent, nonce ve son geçerliliği olan Solana ödeme işlemini kendi anahtarıyla imzalar. Örnek komut `node scripts/submit-agent-payment.cjs <agent-keypair-file> <vault> <recipient> <micro-USDC> <nonce> <recipient-label>`; ağ ve adresler `VAULTGUARD_*` ortam değişkenlerinden gelir, yalnızca ödenen talep 0 ile çıkar. Örneğin `1000000` bir test USDC’dir. Nonce bu kayıtta artan pozitif tam sayıdır.
 4. API, `POST /api/agent/payments` üzerinde yalnızca agentın imzaladığı tek bir `submitPayment` işlemini kabul eder. JSON alanı `transaction`, base64 imzalı Solana işlemidir. Normal yanıtta zincir talep adresi ve durum gelir. HTTP 202, sonuç zincirden henüz okunamadığı anlamına gelir. Durumu `GET /api/agent/payments?requestId=<adres>` ile sorgula. Yeniden iletirken aynı imzalı işlem verisini kullan. Aynı nonce için farklı bir alıcı veya tutar imzalama.
 5. Onaylarım ekranında izin listesi dışındaki talebin alıcısını ve tutarını kontrol et, ardından cüzdanla onayla veya reddet. Güvenliğim ekranı acil durdurmayı ve politika değişikliklerini yönetir. İşlemlerim ekranı zincir talep durumunu, ret nedenlerini ve işlem imzalarını gösterir.
 
@@ -20,7 +22,8 @@ Devnet’e geçmeden önce dağıtım yetkisini, hedef program ID’sini ve test
 
 - Gerçek Phantom ve Solflare oturumları, daha yüksek hacimli yük testi ve bağımsız sözleşme denetimi açık.
 - Bildirimler uygulama içindedir. Ayrı e-posta veya push servisi eklenmedi.
-- Kasa sahibi yetkiyi iptal ettiğinde eski AgentID saklanır ve aynı kayıt yeniden açılamaz. Yeniden kayıt ve anahtar rotasyonu bu değişiklikte ertelendi.
+- `revoked` kalıcıdır; eski AgentID saklanır ve aynı kayıt yeniden açılamaz. Agent silme, yeniden kayıt ve anahtar rotasyonu bu MVP’nin kapsamı dışındadır.
+- Kayıt açılmadan reddedilen talepler (kayıtsız agent, kullanılmış nonce, 24 saati aşan geçerlilik, ücretsiz agent cüzdanı) API belleğinde tutulur ve İşlemlerim ekranında gösterilir; sunucu yeniden başlayınca silinir.
 
 ## Devnet ön kontrolü
 
@@ -44,14 +47,14 @@ Devnet modu sabit resmî RPC adresini ve beklenen genesis hash’i kullanır. Pr
 - Yerel validator üzerinde `VAULTGUARD_LOAD_COUNT=12` ile yapılan ölçümde 12 eş zamanlı onayın 5'i ödendi, 7'si reddedildi. İlk ölçüm yaklaşık 429 ms sürdü. Ölçüm tek validator ve tek kasa içindir.
 - Localnet ledger yeniden başlatma kontrolünde kesinleşmiş 24 ödeme kaydının adres, durum, ret nedeni ve tutar özeti önceki durumla birebir eşleşti.
 
-## Aşama 20 doğrulaması
+## Önceki doğrulama notları (Aşama 20)
 
 - Günlük limitin İstanbul saatiyle 00:00 sınırı, birikimli limitin korunması ve süresi dolan talebin işlenmemesi Rust birim testinde doğrulandı.
 - Yerel sözleşme testleri başka kasa sahibinin politika değiştirememesini ve “Onaylandı” yazan alıcı etiketinin onay yerine geçmemesini doğruladı. Etiket veri olarak saklanır ve sözleşme kararına katılmaz. Prompt veya LLM içeren bir agent çalıştırıcısı bu repoda bulunmadığı için model düzeyinde prompt injection değerlendirmesi kapsam dışındadır.
 - `VAULTGUARD_LOAD_COUNT=32` ile tek kasada 32 paralel onayın 5'i ödendi, 27'si reddedildi. Yerelde tek onay grubu yaklaşık 0,9 saniyede tamamlandı. Bu ölçüm üretim kapasitesini temsil etmez.
 - RustSec uyarılarında `libsecp256k1` ve onun transitif bağımlılığı `rand` Solana hedefi dışında derlenir. `bincode` bakım uyarısı, Anchor ve Solana’nın ortak sürüm zinciriyle birlikte ele alınmalıdır.
 - Yerel yeniden başlatma testi, ağdaki işlemleri kesinleştirdikten sonra `scripts/check-finalized-receipts.cjs --wait-finalized` çıktısını validator aynı kayıt diziniyle açıldıktan sonraki çıktıyla karşılaştırır.
-- Kasa arayüzü entegre edilirken agent acil durdurma için `set_agent_emergency` çağrısını kullan. Bu işlem eski bekleyen taleplerin geçerliliğini sonlandırır ve her agent için yeniden etkinleştirme gerektirir.
+- Acil durdurmanın tek yolu `set_agent_emergency`’dir; eski bekleyen taleplerin geçerliliğini sonlandırır ve her agent için yeniden etkinleştirme gerektirir. Eski `set_frozen` kaldırıldı.
 - Bu sonuçlar geliştirme ekibinin doğrulamasıdır. Bağımsız sözleşme denetimi Mainnet öncesinde açık kalır.
 
 ## Kasa arayüzü
