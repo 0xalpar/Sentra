@@ -11,7 +11,8 @@ if [[ ! -s target/deploy/agentvault-keypair.json ]]; then
 fi
 umask 022
 solana config set --url http://127.0.0.1:8899 --keypair /root/.config/solana/id.json
-npm install --no-audit --no-fund
+# Deterministic install from package-lock.json.
+npm ci --no-audit --no-fund
 anchor keys sync
 anchor build
 node -e 'const fs=require("fs"); const idl=require("./target/idl/agentvault.json"); if (!idl.address || !fs.statSync("target/deploy/agentvault.so").size) throw new Error("Missing build outputs"); console.log("Program ID:",idl.address);'
