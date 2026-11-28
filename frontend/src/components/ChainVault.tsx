@@ -11,11 +11,15 @@ import {chainConfig, explorerUrl} from '../lib/runtime-config';
 import {usePendingTx} from './usePendingTx';
 import ChainConfigGuard from './ChainConfigGuard';
 import {formatUnits} from '../lib/agentvault-localnet';
-import {initializeVault, vaultMovements, vaultTransfer} from '../lib/chain-vault';
+import {initializeVault, vaultMovements, vaultTransfer, walletBalances} from '../lib/chain-vault';
 
 type Vault = Awaited<ReturnType<typeof readChainVaults>>[number];
 type Movement = Awaited<ReturnType<typeof vaultMovements>>[number];
 const button = 'adaptive-button adaptive-button-secondary';
+const primary = 'adaptive-button adaptive-button-primary';
+const SOL_FAUCET = 'https://faucet.solana.com/';
+const USDC_FAUCET = 'https://faucet.circle.com/';
+const LOW_SOL = 0.01;
 
 export default function ChainVault() {
   const {connection} = useWalletConnection();
@@ -44,6 +48,8 @@ function OwnerVault() {
   },[]);
   const {pending,scope,check} = usePendingTx(owner,onSettled);
   const [checking,setChecking] = useState(false);
+  const [wallet,setWallet] = useState<{owner:string;sol:number;usdc:string|null}>();
+  const [copied,setCopied] = useState(false);
   const vaults = snapshot?.owner===owner ? snapshot?.vaults : undefined;
   const vault = vaults?.find(v=>v.address===selected) ?? vaults?.[0];
   const address = vault?.address;
@@ -77,6 +83,17 @@ function OwnerVault() {
     })();
     return ()=>{active=false;};
   },[owner,address,refresh]);
+
+  useEffect(()=>{
+    if(!owner) return;
+    let active=true;
+    void walletBalances(chainConnection(),new PublicKey(owner)).then(b=>{if(active) setWallet({owner,...b});}).catch(()=>{if(active) setWallet(undefined);});
+    return ()=>{active=false;};
+  },[owner,refresh]);
+  const mine = wallet?.owner===owner ? wallet : undefined;
+  const needsSol = !!mine && mine.sol<LOW_SOL;
+  const needsUsdc = !!mine && (mine.usdc===null || Number(mine.usdc)===0);
+  const testnet = config.network==='devnet';
 
   async function execute(action:'initialize_vault'|'deposit'|'withdraw',build:(c:ReturnType<typeof chainConnection>,owner:PublicKey)=>Promise<{instructions:TransactionInstruction[];vault?:PublicKey}>) {
     if(!owner || !scope || pending || !tryAcquireMutation()) return;
@@ -116,6 +133,19 @@ function OwnerVault() {
         <button className={button} disabled={busy||!!pending||!vaults} onClick={()=>void execute('initialize_vault',initializeVault)}>Kasa oluştur</button>
         <button className={button} disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Yenile</button>
       </div>
+      {mine && <section className="adaptive-card adaptive-stack" aria-label="Cüzdanım">
+        <h2 className="adaptive-section-heading">Cüzdanım</h2>
+        <p>{preferences.hideBalance?'••••':`${mine.sol.toLocaleString('tr-TR',{maximumFractionDigits:4})} SOL · ${mine.usdc ?? '0'} test USDC`}</p>
+        <p className="adaptive-small">İşlem ücretleri SOL ile ödenir; kasa test USDC tutar.</p>
+        {testnet && (needsSol||needsUsdc) && <>
+          <p className="adaptive-small">{needsSol&&needsUsdc?'Başlamak için önce test SOL, sonra test USDC alın.':needsSol?'İşlem ücreti için test SOL alın.':'Kasaya yatırmak için test USDC alın.'} Açılan sayfada ağ olarak <strong>Solana Devnet</strong> seçip cüzdan adresinizi yapıştırın, sonra burada Yenile’ye basın.</p>
+          <div className="adaptive-row">
+            <button type="button" className={button} onClick={()=>{void navigator.clipboard?.writeText(owner).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);}).catch(()=>{});}}>{copied?'Adres kopyalandı':'Cüzdan adresimi kopyala'}</button>
+            {needsSol && <a className={primary} href={SOL_FAUCET} target="_blank" rel="noreferrer">Test SOL al</a>}
+            {needsUsdc && <a className={needsSol?button:primary} href={USDC_FAUCET} target="_blank" rel="noreferrer">Test USDC al</a>}
+          </div>
+        </>}
+      </section>}
       {error && <p role="alert">{error}</p>}
       {!vaults && !error && <p role="status">Kasalar yükleniyor…</p>}
       {vaults?.length===0 && <p>Bu cüzdan için henüz kasa bulunamadı.</p>}

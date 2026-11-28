@@ -8,7 +8,7 @@ import {configuredProgramId} from './chain-network';
 const ATA_PROGRAM = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 const meta = (pubkey: PublicKey, isSigner = false, isWritable = false) => ({pubkey,isSigner,isWritable});
 
-function tokenAddress(owner: PublicKey) {
+export function tokenAddress(owner: PublicKey) {
   return PublicKey.findProgramAddressSync([owner.toBuffer(),TOKEN_PROGRAM_ID.toBuffer(),USDC_MINT.toBuffer()],ATA_PROGRAM)[0];
 }
 
@@ -61,4 +61,13 @@ export async function vaultMovements(c: Connection, owner: PublicKey, vault: Pub
     }
     return movements;
   });
+}
+
+/** The connected wallet's own SOL and test USDC. usdc is null when the wallet has no USDC account yet. */
+export async function walletBalances(c: Connection, owner: PublicKey): Promise<{sol: number; usdc: string | null}> {
+  const [lamports, token] = await Promise.all([
+    c.getBalance(owner, 'confirmed'),
+    c.getTokenAccountBalance(tokenAddress(owner), 'confirmed').catch(() => null),
+  ]);
+  return {sol: lamports / 1_000_000_000, usdc: token ? token.value.uiAmountString ?? '0' : null};
 }
