@@ -19,6 +19,8 @@ import WalletProvider from "../components/WalletProvider";
 
 import DemoVaultProvider from "../components/DemoVaultProvider";
 
+import ChainAlerts from "../components/ChainAlerts";
+
 import AdaptiveShell
   from "../components/AdaptiveShell";
 
@@ -89,6 +91,8 @@ export default function RootLayout({
             <WalletProvider>
             <DemoVaultProvider>
             <AdaptiveShell>
+
+              <ChainAlerts />
 
               {children}
 

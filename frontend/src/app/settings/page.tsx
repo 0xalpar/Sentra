@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useWalletConnection } from "../../components/WalletProvider";
 import { Settings, Palette, Accessibility, EyeOff, Bell, Info, RotateCcw, Check, Sun, Moon, Monitor, SlidersHorizontal } from "lucide-react";
@@ -10,7 +10,14 @@ import {useDemoVault} from "../../components/DemoVaultProvider";
 
 const themes = [{id:"light",name:"Açık tema",Icon:Sun},{id:"dark",name:"Koyu tema",Icon:Moon},{id:"system",name:"Sistem teması",Icon:Monitor}] as const;
 const sizes = [{id:"normal",name:"Normal"},{id:"large",name:"Büyük"},{id:"extra-large",name:"Çok büyük"}] as const;
-const notificationKey = "agentvault-demo-notifications";
+import {NOTIFICATION_PREFERENCE_KEY as notificationKey} from "../../lib/chain-alerts";
+
+const chainMode = process.env.NEXT_PUBLIC_VAULTGUARD_MODE === "chain";
+type BrowserPermission = "unsupported" | NotificationPermission;
+const subscribeNever = () => () => {};
+const readPermission = (): BrowserPermission => typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+const serverPermission = (): BrowserPermission => "default";
+const permissionText: Record<BrowserPermission,string> = {unsupported:"Bu tarayıcı bildirimleri desteklemiyor.", default:"Tarayıcı bildirimi için henüz izin verilmedi.", granted:"Tarayıcı bildirimleri açık.", denied:"Tarayıcı bildirimleri engellenmiş. Site ayarlarından izin verebilirsiniz."};
 
 export default function SettingsPage() {
   const { preferences, resolvedAppearance, motionEnabled, storageAvailable, setMode, setAppearance, setAccent, setTextSize, setMotion, setHideBalance, resetPreferences } = useAdaptive();
@@ -20,6 +27,14 @@ export default function SettingsPage() {
   const [notificationStorage, setNotificationStorage] = useState(true);
   const [notice, setNotice] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
+  const detectedPermission = useSyncExternalStore(subscribeNever, readPermission, serverPermission);
+  const [askedPermission, setAskedPermission] = useState<BrowserPermission>();
+  const permission = askedPermission ?? detectedPermission;
+  async function askPermission() {
+    if (typeof Notification === "undefined") { setAskedPermission("unsupported"); return; }
+    try { setAskedPermission(await Notification.requestPermission()); }
+    catch { setAskedPermission(Notification.permission); }
+  }
   useEffect(() => {
     try { const value = localStorage.getItem(notificationKey); if(value !== null) setNotifications(value !== "false"); }
     catch { setNotificationStorage(false); }
@@ -40,7 +55,7 @@ export default function SettingsPage() {
     <section className="adaptive-card adaptive-stack" aria-labelledby="settings-access"><h2 id="settings-access" className="adaptive-section-heading adaptive-row"><Accessibility/> Erişilebilirlik</h2><p className="adaptive-label">Yazı boyutu</p><div className="settings-grid">{sizes.map(s=><button type="button" key={s.id} className="settings-option settings-color" aria-pressed={preferences.textSize===s.id} onClick={()=>setTextSize(s.id as AdaptiveTextSize)}><span style={{fontSize:s.id==='normal'?'1em':s.id==='large'?'1.25em':'1.375em'}}>Aa</span><strong>{s.name}</strong>{preferences.textSize===s.id&&<Check aria-hidden="true"/>}</button>)}</div><div className="adaptive-card-soft">Örnek metin: Paranızı kolayca takip edin.</div><label className="settings-toggle"><span><strong>Hareket ve animasyonlar</strong><span className="adaptive-small">Ekran geçişlerinde hareket kullanılmasına izin verin.</span></span><input type="checkbox" checked={preferences.motion} onChange={e=>setMotion(e.target.checked)}/></label><p className="adaptive-small">Etkin hareket durumu: {motionEnabled?'Açık':'Kapalı'}. Sisteminizin hareket azaltma tercihi önceliklidir.</p></section>
     <section className="adaptive-card adaptive-stack" aria-labelledby="settings-privacy"><h2 id="settings-privacy" className="adaptive-section-heading adaptive-row"><EyeOff/> Gizlilik</h2><label className="settings-toggle"><span><strong>Finansal tutarları gizle</strong><span className="adaptive-small">Destekleyen ekranlarda tutarları maskele.</span></span><input type="checkbox" checked={preferences.hideBalance} onChange={e=>setHideBalance(e.target.checked)}/></label><div className="adaptive-card-soft"><p className="adaptive-label">Ortak demo kasa bakiyesi</p><strong className="adaptive-balance">{preferences.hideBalance?'••••••':(data.vault.balance/1e6).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDC'}</strong></div><p className="adaptive-small">Bu özellik ekran gizliliği sağlar; şifreleme veya erişim kontrolü değildir.</p></section>
     <section className="adaptive-card adaptive-stack" aria-labelledby="settings-wallet"><h2 id="settings-wallet" className="adaptive-section-heading">Cüzdan bağlantısı</h2><p className="adaptive-description">{connection ? `${connection.name} · Tarayıcıda imza doğrulandı.` : "Henüz cüzdan bağlanmadı."}</p><p className="adaptive-small">Gerçek Vault PDA ve ağ bağlantısı henüz etkin değil.</p><Link href="/vault#wallet-connection" className="adaptive-button adaptive-button-secondary">Cüzdanı yönet</Link></section>
-    <section className="adaptive-card adaptive-stack" aria-labelledby="settings-bell"><h2 id="settings-bell" className="adaptive-section-heading adaptive-row"><Bell/> Bildirimler</h2><label className="settings-toggle"><span><strong>Güvenlik bildirimleri</strong><span className="adaptive-small">Demo bildirim tercihi. Henüz gerçek bildirim gönderilmez.</span></span><input type="checkbox" checked={notifications} onChange={e=>changeNotifications(e.target.checked)}/></label></section>
+    <section className="adaptive-card adaptive-stack" aria-labelledby="settings-bell"><h2 id="settings-bell" className="adaptive-section-heading adaptive-row"><Bell/> Bildirimler</h2><label className="settings-toggle"><span><strong>Güvenlik bildirimleri</strong><span className="adaptive-small">{chainMode ? "Onay bekleyen ödemeler ve askıya alınan agentlar için uyarı. Uygulama bir sekmede açıkken çalışır; sekme kapalıyken bildirim gelmez." : "Demo bildirim tercihi. Demo modunda gerçek bildirim gönderilmez."}</span></span><input type="checkbox" checked={notifications} onChange={e=>changeNotifications(e.target.checked)}/></label>{chainMode && <><p className="adaptive-small" role="status">{permissionText[permission]}</p>{permission==="default" && <button type="button" className="adaptive-button adaptive-button-secondary" disabled={!notifications} onClick={()=>void askPermission()}>Tarayıcı bildirimlerine izin ver</button>}<p className="adaptive-small">Uygulama içi uyarı her zaman gösterilir. Bildirim metnindeki alıcı etiketi agentın beyanıdır; onay kararını Onaylarım ekranındaki adres ve tutara göre verin.</p></>}</section>
     <section className="adaptive-card adaptive-stack"><h2 className="adaptive-section-heading adaptive-row"><Info/> Uygulama hakkında</h2><strong>AgentVault — Adaptive One 2.0</strong><p className="adaptive-description">Geliştirme sürümü · Demo ortamı. Gerçek para ve blockchain bağlantısı henüz etkin değil.</p>{preferences.mode==='professional'&&<p className="adaptive-small">Tercih deposu: localStorage · Kullanım modu: {preferences.mode}</p>}</section>
     <section className="adaptive-card adaptive-stack"><h2 className="adaptive-section-heading adaptive-row"><RotateCcw/> Varsayılan ayarlar</h2><p className="adaptive-description">Kişiselleştirme tercihlerini sıfırlayın. Karşılama durumu ve finansal veriler değiştirilmez.</p>{confirmReset?<div className="adaptive-stack"><p>Tercihlerinizi sıfırlamak istediğinizden emin misiniz?</p><div className="adaptive-row"><button type="button" className="adaptive-button adaptive-button-primary" onClick={reset}>Evet, sıfırla</button><button type="button" className="adaptive-button adaptive-button-secondary" onClick={()=>setConfirmReset(false)}>Vazgeç</button></div></div>:<button type="button" className="adaptive-button adaptive-button-secondary" onClick={()=>{setNotice('');setConfirmReset(true);}}>Varsayılan ayarlara dön</button>}{notice&&<p role="status" className="adaptive-status adaptive-status-success">{notice}</p>}</section>
   </div>;

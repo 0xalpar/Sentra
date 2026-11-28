@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:policy": "tsc src/lib/agentvault-policy.ts src/lib/demo-vault.ts --outDir .policy-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/policy.test.cjs tests/demo-vault.test.cjs"
+    "test:policy": "tsc src/lib/agentvault-policy.ts src/lib/demo-vault.ts --outDir .policy-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/policy.test.cjs tests/demo-vault.test.cjs",
+    "test:alerts": "tsc src/lib/chain-alerts.ts --outDir .chain-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/chain-alerts.test.cjs"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
