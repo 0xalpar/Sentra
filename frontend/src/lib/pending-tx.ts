@@ -6,7 +6,7 @@
 export type PendingAction =
   | 'initialize_vault' | 'deposit' | 'withdraw'
   | 'register_agent' | 'update_agent_policy' | 'set_agent_status'
-  | 'resolve_payment' | 'set_agent_emergency';
+  | 'resolve_payment' | 'set_agent_emergency' | 'fund_test_agent';
 
 export type PendingTx = {
   signature: string;
@@ -25,7 +25,7 @@ export type PendingOutcome = 'confirmed' | 'failed' | 'expired' | 'unknown';
 
 const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 const KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const ACTIONS: PendingAction[] = ['initialize_vault','deposit','withdraw','register_agent','update_agent_policy','set_agent_status','resolve_payment','set_agent_emergency'];
+const ACTIONS: PendingAction[] = ['initialize_vault','deposit','withdraw','register_agent','update_agent_policy','set_agent_status','resolve_payment','set_agent_emergency','fund_test_agent'];
 
 export function pendingKey(scope: PendingScope) {
   return `vaultguard:pending:v2:${scope.network}:${scope.programId}:${scope.owner}`;

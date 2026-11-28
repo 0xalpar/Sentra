@@ -17,6 +17,7 @@ import {formatUnits} from '../lib/agentvault-localnet';
 import {chainConnection, chainLabel, inspectChain, readChainVaults, rpcErrorText} from '../lib/chain-network';
 import {clearPending, releaseMutation, savePending, tryAcquireMutation, type PendingAction, type PendingOutcome, type PendingTx} from '../lib/pending-tx';
 import {chainConfig, explorerUrl} from '../lib/runtime-config';
+import TestAgentPanel from './TestAgentPanel';
 import type {Rejection} from '../lib/rejection-log';
 
 type View = 'home' | 'agents' | 'policies' | 'approvals' | 'transactions';
@@ -38,7 +39,7 @@ const headings = {home: 'VaultGuard', agents: 'Asistanlarım', policies: 'Güven
 const button = 'adaptive-button adaptive-button-secondary';
 const actionText: Record<PendingAction, string> = {
   initialize_vault: 'Kasa oluşturma', deposit: 'Para yatırma', withdraw: 'Para çekme', register_agent: 'Agent kaydı',
-  update_agent_policy: 'Kural güncelleme', set_agent_status: 'Agent durumu', resolve_payment: 'Ödeme kararı', set_agent_emergency: 'Acil durdurma',
+  update_agent_policy: 'Kural güncelleme', set_agent_status: 'Agent durumu', resolve_payment: 'Ödeme kararı', set_agent_emergency: 'Acil durdurma', fund_test_agent: 'Test agent’a SOL',
 };
 
 type AgentState = 'active' | 'needs_reactivation' | 'paused' | 'suspended' | 'revoked';
@@ -296,6 +297,7 @@ function Workspace({view}: {view: View}) {
         {policyForm()}
         {states.map(({row, state}) => agentCard(row, state, statusButtons(row, state)))}
         {!agents.length && <p>Bu kasada kayıtlı agent yok.</p>}
+        <TestAgentPanel key={activeVault.address} owner={owner!} vault={activeVault.address} agents={agents} locked={locked} frozen={guard.frozen} runOwner={(action, build) => execute(action, build)} onChanged={refresh}/>
       </>}
 
       {view === 'policies' && <>
