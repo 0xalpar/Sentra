@@ -45,3 +45,7 @@ next-env.d.ts
 /.policy-build/
 /.wallet-build/
 /.chain-build/
+/.api-build/
+/.config-build/
+/.pending-build/
+/.rejection-build/

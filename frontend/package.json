@@ -8,7 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "test:policy": "tsc src/lib/agentvault-policy.ts src/lib/demo-vault.ts --outDir .policy-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/policy.test.cjs tests/demo-vault.test.cjs",
-    "test:alerts": "tsc src/lib/chain-alerts.ts --outDir .chain-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/chain-alerts.test.cjs"
+    "test:alerts": "tsc src/lib/chain-alerts.ts --outDir .chain-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/chain-alerts.test.cjs",
+    "test:wallet": "tsc src/lib/wallet-proof.ts --outDir .wallet-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/wallet-proof.test.cjs",
+    "test:api": "tsc src/lib/payment-api.ts --outDir .api-build --module commonjs --target ES2020 --skipLibCheck --esModuleInterop && node --test tests/payment-api.test.cjs",
+    "test:config": "tsc src/lib/runtime-config.ts --outDir .config-build --module commonjs --target ES2020 --skipLibCheck --resolveJsonModule --esModuleInterop && tsc src/lib/pending-tx.ts --outDir .pending-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/runtime-config.test.cjs tests/pending-tx.test.cjs",
+    "test:tx": "node --test tests/tx-size.test.cjs",
+    "test:rejections": "tsc src/lib/rejection-log.ts --outDir .rejection-build --module commonjs --target ES2020 --skipLibCheck && node --test tests/rejection-log.test.cjs",
+    "test": "npm run test:policy && npm run test:alerts && npm run test:wallet && npm run test:api && npm run test:config && npm run test:tx && npm run test:rejections",
+    "typecheck": "tsc --noEmit --incremental false"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
