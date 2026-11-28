@@ -22,22 +22,22 @@ test('Solflare/Phantom priority fee and Lighthouse assertions are accepted', () 
 });
 test('changed instruction data is refused', () => {
   const t = base(), o = copy(t); t.instructions[0].data = Buffer.from([1, 2, 4]);
-  assert.match(walletEditError(o, t), /talimat/);
+  assert.match(walletEditError(o, t), /instructions/);
 });
 test('an extra transfer is refused', () => {
   const t = base(), o = copy(t); t.add(SystemProgram.transfer({fromPubkey: owner, toPubkey: Keypair.generate().publicKey, lamports: 1}));
-  assert.match(walletEditError(o, t), /talimat/);
+  assert.match(walletEditError(o, t), /instructions/);
 });
 test('Lighthouse cannot add a new writable account', () => {
   const t = base(), o = copy(t); t.add(new TransactionInstruction({programId: LIGHTHOUSE, keys: [{pubkey: Keypair.generate().publicKey, isSigner: false, isWritable: true}], data: Buffer.from([9])}));
-  assert.match(walletEditError(o, t), /yazılabilir/);
+  assert.match(walletEditError(o, t), /writable/);
 });
 test('Lighthouse cannot add a new signer', () => {
   const t = base(), o = copy(t); t.add(new TransactionInstruction({programId: LIGHTHOUSE, keys: [{pubkey: Keypair.generate().publicKey, isSigner: true, isWritable: false}], data: Buffer.from([9])}));
-  assert.match(walletEditError(o, t), /imzacı/);
+  assert.match(walletEditError(o, t), /signer/);
 });
 test('another fee payer or blockhash is refused', () => {
   const t = base(), o = copy(t);
-  const p = base(); p.feePayer = Keypair.generate().publicKey; assert.match(walletEditError(o, p), /ödeyici/);
+  const p = base(); p.feePayer = Keypair.generate().publicKey; assert.match(walletEditError(o, p), /fee payer/);
   const b = base(); b.recentBlockhash = 'GHtXQBsoZHVnNFa9YevAzFr17DJjgHXk3ycTKD5xD3Zi'; assert.match(walletEditError(o, b), /blockhash/);
 });
