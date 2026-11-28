@@ -2,7 +2,11 @@
 
 AI agent’ları ile kullanıcının Solana cüzdanı arasında duran, kurallarla korunan bir kasa. Hackathon MVP’sidir; yalnızca Localnet ve Devnet üzerinde test USDC ile çalışır. Bağımsız güvenlik denetimi yapılmamıştır ve Mainnet’e dağıtılmamıştır.
 
-> **Kanıtlanan seviye:** local MVP — SBF derlemesi ve tüm Localnet validator testleri GitHub Actions’ta geçiyor. Devnet’e dağıtılmadı ve barındırılan demo yok: program ID hâlâ yer tutucu; ekip anahtarıyla [Devnet’e çıkış](#devnete-çıkış) adımları bekleniyor.
+> **Kanıtlanan seviye:** Devnet’e dağıtıldı. SBF derlemesi ve tüm Localnet validator testleri GitHub Actions’ta ve ekip makinesinde geçiyor.
+>
+> - Program: [`2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9`](https://explorer.solana.com/address/2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9?cluster=devnet) · yükseltme yetkisi `3ecGiBakokqTS177ER7hnARaWaetTeCACxzvxBaruyU2` (ekip cüzdanı) · [dağıtım işlemi](https://explorer.solana.com/tx/2ZLVFQM5EqE1xwro5poMHgQfpLgQWLQpxLSC282RyBJeUJtQg9czKwFz5GFho67YVWzHwvUuzar34ytu4vhkzXo9?cluster=devnet)
+> - Uygulama: https://sentra-lime-pi.vercel.app (Vercel)
+> - Phantom/Solflare ile uçtan uca duman testi henüz yapılmadı; bağımsız güvenlik denetimi yok.
 
 ## Problem ve çözüm
 

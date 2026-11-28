@@ -6,8 +6,8 @@ use anchor_spl::{
 };
 pub use firewall::*;
 
-// Placeholder only. Generate your own program keypair and run anchor keys sync.
-declare_id!("5LBuCjjptnCXq4SeQx9kovj9r12WZHs5GqsaELTzSyZB");
+// Deployed on Solana Devnet (upgrade authority 3ecGiBakokqTS177ER7hnARaWaetTeCACxzvxBaruyU2).
+declare_id!("2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9");
 // Circle Devnet mint: 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
 const USDC_DEVNET: Pubkey = Pubkey::new_from_array([
     59, 68, 44, 179, 145, 33, 87, 241, 58, 147, 61, 1, 52, 40, 45, 3, 43, 95, 254, 205, 1, 162,
