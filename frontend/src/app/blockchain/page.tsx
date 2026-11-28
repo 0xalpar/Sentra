@@ -530,23 +530,23 @@ export default function BlockchainPage() {
                     gap: 6,
                     padding: "6px 10px",
                     borderRadius: 8,
-                    background: v.frozen
+                    background: v.agentStop
                       ? "var(--ad-warning-bg)"
                       : "var(--ad-success-bg)",
-                    color: v.frozen
+                    color: v.agentStop
                       ? "var(--ad-warning)"
                       : "var(--ad-success)",
                   }}
                 >
-                  {v.frozen ? (
+                  {v.agentStop ? (
                     <Lock size={15} />
                   ) : (
                     <Unlock size={15} />
                   )}
 
-                  {v.frozen
-                    ? "Dondurulmuş"
-                    : "Aktif"}
+                  {v.agentStop
+                    ? "Agent ödemeleri durduruldu"
+                    : "Agent ödemeleri açık"}
                 </span>
               </div>
 

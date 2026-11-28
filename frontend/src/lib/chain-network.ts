@@ -1,47 +1,39 @@
 import {Connection, PublicKey} from '@solana/web3.js';
-import idl from '../idl/agentvault.json';
-import {inspectLocalnet, localConnection, readVaults} from './agentvault-localnet';
+import {inspectLocalnet, readVaults} from './agentvault-localnet';
+import {chainConfig, DEVNET_GENESIS, modeLabel, serverConfig, type ChainConfig} from './runtime-config';
 
-const DEVNET_RPC = 'https://api.devnet.solana.com';
-const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
-export const chainNetwork = process.env.NEXT_PUBLIC_SOLANA_NETWORK;
-export const chainLabel = chainNetwork === 'devnet' ? 'Devnet' : 'Localnet';
-
-export function configuredProgramId() {
-  return new PublicKey(chainNetwork === 'devnet'
-    ? process.env.NEXT_PUBLIC_AGENTVAULT_PROGRAM_ID ?? ''
-    : idl.address);
-}
-
-/**
- * Devnet RPC endpoint. Defaults to the public endpoint, which is rate limited and shared.
- * NEXT_PUBLIC_SOLANA_RPC_URL may point to another https Devnet provider; the genesis hash is
- * still verified by inspectChain(). The value is public (it ships in the browser bundle), so
- * only use provider keys that are safe to expose or restricted to your domain.
- */
-export function devnetRpcUrl() {
-  const custom = process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim();
-  if (!custom) return DEVNET_RPC;
-  let url: URL;
-  try { url = new URL(custom); } catch { throw Error('NEXT_PUBLIC_SOLANA_RPC_URL geçerli bir adres değil.'); }
-  if (url.protocol !== 'https:') throw Error('Devnet RPC adresi https olmalı.');
-  return url.toString();
-}
-
-export function chainConnection() {
-  if (chainNetwork === 'localnet') return localConnection();
-  if (chainNetwork !== 'devnet') throw Error('Agent ödeme ağı localnet veya devnet olmalı.');
-  configuredProgramId();
-  return new Connection(devnetRpcUrl(), {commitment:'confirmed', disableRetryOnRateLimit:true});
-}
-
-export async function inspectChain(c: Connection) {
-  if (chainNetwork === 'devnet' && await c.getGenesisHash() !== DEVNET_GENESIS) {
-    throw Error('RPC, beklenen Solana Devnet zincirine bağlı değil.');
+export class ChainMismatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ChainMismatchError';
   }
-  return inspectLocalnet(c, configuredProgramId());
+}
+
+export function configuredProgramId(config: ChainConfig = chainConfig()) {
+  return new PublicKey(config.programId);
+}
+
+/** Browser connection: the public RPC from NEXT_PUBLIC_* settings. */
+export function chainConnection(config: ChainConfig = chainConfig()) {
+  return new Connection(config.rpcUrl, {commitment: 'confirmed', wsEndpoint: config.wsUrl, disableRetryOnRateLimit: true});
+}
+
+/** Server connection for API routes. May use a private RPC that never reaches the browser. */
+export function serverConnection(config: ChainConfig = chainConfig()) {
+  return new Connection(serverConfig().serverRpcUrl, {commitment: 'confirmed', disableRetryOnRateLimit: true});
+}
+
+/** Confirms the RPC serves the expected cluster, the program is deployed and the USDC mint has 6 decimals. */
+export async function inspectChain(c: Connection, config: ChainConfig = chainConfig()) {
+  if (config.network === 'devnet' && await c.getGenesisHash() !== DEVNET_GENESIS) {
+    throw new ChainMismatchError('RPC, beklenen Solana Devnet zincirine bağlı değil.');
+  }
+  return inspectLocalnet(c, configuredProgramId(config));
 }
 
 export function readChainVaults(c: Connection, owner: string) {
   return readVaults(c, owner, configuredProgramId());
 }
+
+/** Visible network label; 'Yapılandırma hatası' when the chain settings are invalid. */
+export const chainLabel = modeLabel();
