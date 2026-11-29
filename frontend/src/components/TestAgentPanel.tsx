@@ -92,7 +92,15 @@ export default function TestAgentPanel(props: Props) {
       const tx = new Transaction({feePayer: key.publicKey, ...block}).add(instruction);
       tx.sign(key);
       const response = await fetch('/api/agent/payments', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({transaction: Buffer.from(tx.serialize()).toString('base64')})});
-      const body = await response.json().catch(() => ({})) as {ok?: boolean; status?: string; reason?: string; error?: string; code?: string; signature?: string};
+      let body = await response.json().catch(() => ({})) as {ok?: boolean; status?: string; reason?: string; error?: string; code?: string; signature?: string; requestId?: string};
+      // "verifying" means sent but not readable yet: ask again until the receipt appears (about a minute).
+      const requestId = body.requestId;
+      for (let i = 0; requestId && (body.status === 'verifying' || response.status === 503) && i < 20; i++) {
+        setResult({text: `${formatUnits(BigInt(value.toString()))} test USDC → ${STATUS_TEXT.verifying}… (${i + 1})`, signature: body.signature});
+        await new Promise(r => setTimeout(r, 3000));
+        const poll = await fetch('/api/agent/payments?requestId=' + encodeURIComponent(requestId), {cache: 'no-store'}).catch(() => null);
+        if (poll?.ok) { body = {...body, ...(await poll.json().catch(() => ({})))}; break; }
+      }
       const reason = body.reason ? reasonText[REASON_CODES.indexOf(body.reason)] ?? body.reason : '';
       const signature = body.signature;
       if (body.ok && body.status) setResult({text: `${formatUnits(BigInt(value.toString()))} test USDC → ${STATUS_TEXT[body.status] ?? body.status}${reason && body.status !== 'paid' ? ' · ' + reason : ''}`, signature});
