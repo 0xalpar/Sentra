@@ -139,7 +139,9 @@ GitHub Actions (`.github/workflows`) runs the frontend checks and the Docker SBF
 - **Nisanur Coşkun** — Developer
 - **Beyza Alay** — Analyst & Tester
 
-Built for Dev3pack Türkiye Demo Day, İstanbul. Pre-hackathon code: none declared; the full commit history is public.
+Built for Dev3pack Türkiye Demo Day, İstanbul.
+
+**Pre-hackathon code:** part of this project was written before the hackathon and pushed to GitHub only on 28–29 November 2026, so commit dates do not show when that code was first written. The work completed during the hackathon includes the Devnet deployment, the hardened payment firewall (single emergency stop, edge-case tests), the payment API, wallet-edit checks, the in-browser test agent, the RPC fixes, the Sentra rename, the English UI and this README.
 
 ## License
 
