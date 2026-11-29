@@ -214,8 +214,8 @@ function DemoVaultPage() {
         </div>
 
         <p className="adaptive-description">
-          Blockchain üzerindeki kasalarınızı görüntüleyin ve ağ bağlantınızı kontrol edin.
-          Bu veriler demo kasadan ayrıdır.
+          Zincirdeki kasalar chain modunda görünür. Bu site şu an demo modunda; buradaki
+          işlemler tarayıcıda simüle edilir.
         </p>
 
         <Link

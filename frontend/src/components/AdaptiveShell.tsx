@@ -38,6 +38,10 @@ import {
   ADAPTIVE_MODES,
   type AdaptiveMode,
 } from "./AdaptiveProvider";
+import { modeLabel } from "../lib/runtime-config";
+
+const environmentLabel = modeLabel();
+const isDemo = environmentLabel === "Demo";
 
 /* ==========================================
    ADAPTIVE ONE 2.0
@@ -46,38 +50,38 @@ import {
 
 const navigation = [
   {
-    name: "Ana Sayfa",
-    shortName: "Ana Sayfa",
+    name: "Home",
+    shortName: "Home",
     href: "/",
     icon: House,
   },
   {
-    name: "Param",
-    shortName: "Param",
+    name: "My Money",
+    shortName: "My Money",
     href: "/vault",
     icon: Wallet,
   },
   {
-    name: "Asistanlarım",
+    name: "My Agents",
     shortName: "Asistanlar",
     href: "/agents",
     icon: Bot,
   },
   {
-    name: "Güvenliğim",
-    shortName: "Güvenlik",
+    name: "Security",
+    shortName: "Security",
     href: "/policies",
     icon: ShieldCheck,
   },
-  { name: "Onaylarım", shortName: "Onaylar", href: "/approvals", icon: CheckCircle2 },
+  { name: "Approvals", shortName: "Approvals", href: "/approvals", icon: CheckCircle2 },
   {
-    name: "İşlemlerim",
-    shortName: "İşlemler",
+    name: "Transactions",
+    shortName: "Transactions",
     href: "/transactions",
     icon: History,
   },
   {
-    name: "Ayarlarım",
+    name: "Settings",
     shortName: "Ayarlar",
     href: "/settings",
     icon: Settings,
@@ -103,7 +107,7 @@ function ModeSelector({
         htmlFor={id}
         className="adaptive-small"
       >
-        Kullanım biçiminiz
+        Your view mode
       </label>
 
       <select
@@ -232,13 +236,13 @@ function isActive(href: string) {
           />
 
           <h1 className="adaptive-heading">
-            AgentVault.
+            Sentra.
           </h1>
 
           <p className="adaptive-description">
             {needsOnboarding
-              ? "Karşılama ekranı açılıyor..."
-              : "Tercihleriniz yükleniyor..."}
+              ? "Opening welcome screen..."
+              : "Loading your preferences..."}
           </p>
 
         </div>
@@ -286,7 +290,7 @@ const legacyPage = !adaptivePages.has(pathname);
         href="#main-content"
         className="adaptive-skip-link"
       >
-        Ana içeriğe geç
+        Skip to main content
       </a>
 
       {/* =================================
@@ -302,7 +306,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <Link
             href="/"
             className="adaptive-brand"
-            aria-label="AgentVault ana sayfa"
+            aria-label="Sentra ana sayfa"
             onClick={closeMenus}
           >
 
@@ -315,7 +319,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <span>
 
               <span className="adaptive-brand-name">
-                AgentVault.
+                Sentra.
               </span>
 
               <span className="adaptive-brand-edition">
@@ -326,30 +330,41 @@ const legacyPage = !adaptivePages.has(pathname);
 
           </Link>
 
+          {/* Always-visible environment label: Demo, Localnet or Devnet. */}
+          <span
+            className="adaptive-status"
+            role="note"
+            aria-label={`Ortam: ${environmentLabel}`}
+            title={environmentLabel === "Demo" ? "Demo mode: data is simulated in the browser, not on chain." : `Solana ${environmentLabel}: test USDC only.`}
+            style={{padding: "4px 10px", fontWeight: 700, whiteSpace: "nowrap"}}
+          >
+            {environmentLabel}
+          </span>
+
           {/* HEADER ACTIONS */}
 
           <div className="adaptive-topbar-actions">
 
-            <Link href="/vault#wallet-connection" className="av-wallet-header-link" aria-label={connection ? "Bağlı cüzdanı yönet" : "Cüzdan ile bağlan"} onClick={closeMenus}>
+            <Link href="/vault#wallet-connection" className="av-wallet-header-link" aria-label={connection ? "Manage connected wallet" : "Connect wallet"} onClick={closeMenus}>
               {connection ? <CheckCircle2 size={19} aria-hidden="true" /> : <Wallet size={19} aria-hidden="true" />}
-              <span>{connection ? connection.name : "Cüzdan ile bağlan"}</span>
+              <span>{connection ? connection.name : "Connect wallet"}</span>
             </Link>
 
-            <span className="adaptive-demo-label">
+            {isDemo && <span className="adaptive-demo-label">
 
               <FlaskConical size={17} />
 
-              Demo hesabı
+              Demo account
 
-            </span>
+            </span>}
 
             <button
               type="button"
               className="adaptive-icon-button"
               aria-label={
                 dark
-                  ? "Açık temaya geç"
-                  : "Koyu temaya geç"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
               }
               onClick={toggleAppearance}
             >
@@ -365,7 +380,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <button
               type="button"
               className="adaptive-icon-button"
-              aria-label="Yardım menüsü"
+              aria-label="Help menu"
               aria-expanded={helpOpen}
               aria-controls="adaptive-help-panel"
               onClick={() => {
@@ -395,22 +410,22 @@ const legacyPage = !adaptivePages.has(pathname);
           >
 
             <h2 className="adaptive-section-heading">
-              Nasıl yardımcı olabiliriz?
+              How can we help?
             </h2>
 
             <p className="adaptive-description">
 
-              AgentVault ile paranızı,
-              dijital asistanlarınızı ve
-              güvenlik kurallarınızı
-              yönetebilirsiniz.
+              With Sentra you can manage your money,
+              your AI agents and
+              your security rules.
 
             </p>
 
             <p className="adaptive-small">
 
-              Finansal ekranlar demo ortamındadır.
-              Cüzdan sahipliği gerçek mesaj imzasıyla doğrulanabilir; blockchain transferi yapılmaz.
+              {isDemo
+                ? "Financial screens are in demo mode. Wallet ownership can be verified with a real message signature; no blockchain transfer is made."
+                : `Screens are connected to the real contract on Solana ${environmentLabel} and use test USDC.`}
 
             </p>
 
@@ -420,7 +435,7 @@ const legacyPage = !adaptivePages.has(pathname);
               className="adaptive-button adaptive-button-secondary"
             >
 
-              Kurulum rehberini aç
+              Open setup guide
 
               <ChevronRight size={18} />
 
@@ -454,7 +469,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <div className="adaptive-sidebar-inner">
 
             <p className="adaptive-sidebar-title">
-              MENÜ
+              MENU
             </p>
 
             <nav
@@ -521,23 +536,23 @@ const legacyPage = !adaptivePages.has(pathname);
                 <span style={{
                   fontWeight: 600,
                 }}>
-                  Demo ortamı
+                  {isDemo ? "Demo environment" : `Solana ${environmentLabel}`}
                 </span>
 
               </div>
 
               <p className="adaptive-small">
 
-                Gerçek para kullanılmaz.
+                No real money is used.
 
               </p>
 
               {preferences.mode ===
                 "professional" && (
                   <p className="adaptive-small">
-                    Hedef ağ: Solana Devnet
+                    Target network: Solana {isDemo ? "Devnet (demo)" : environmentLabel}
                     <br />
-                    Cüzdan bağlı değil.
+                    {connection ? `Wallet connected: ${connection.name}` : "No wallet connected."}
                   </p>
                 )}
 
@@ -546,7 +561,7 @@ const legacyPage = !adaptivePages.has(pathname);
             <div className="adaptive-sidebar-footer">
 
               <p className="adaptive-small">
-                AgentVault © 2026
+                Sentra © 2026
               </p>
 
               <p className="adaptive-small">
@@ -591,7 +606,7 @@ const legacyPage = !adaptivePages.has(pathname);
                   <p style={{
                     fontWeight: 600,
                   }}>
-                    Tasarım geçişi devam ediyor
+                    Redesign in progress
                   </p>
 
                   <p
@@ -601,9 +616,9 @@ const legacyPage = !adaptivePages.has(pathname);
                     }}
                   >
 
-                    Bu sayfa henüz yeni tasarıma
-                    geçirilmedi. Mevcut özellikleri
-                    kullanmaya devam edebilirsiniz.
+                    This page has not moved to the new
+                    design yet. You can keep using
+                    its current features.
 
                   </p>
 
@@ -628,15 +643,15 @@ const legacyPage = !adaptivePages.has(pathname);
 
             <p className="adaptive-small">
 
-              Herkes için finans.
-              Herkes için kontrol.
+              Finance for everyone.
+              Control for everyone.
 
             </p>
 
             <p className="adaptive-small">
 
-              AgentVault — Adaptive One 2.0
-              · Demo
+              Sentra — Adaptive One 2.0
+              · {environmentLabel}
 
             </p>
 
@@ -656,7 +671,7 @@ const legacyPage = !adaptivePages.has(pathname);
           <button
             type="button"
             className="adaptive-mobile-menu-backdrop"
-            aria-label="Diğer menüsünü kapat"
+            aria-label="Close more menu"
             onClick={() =>
               setMobileMenuOpen(false)
             }
@@ -665,19 +680,19 @@ const legacyPage = !adaptivePages.has(pathname);
           <section
             id="adaptive-mobile-more"
             className="adaptive-mobile-more adaptive-stack"
-            aria-label="Diğer sayfalar"
+            aria-label="More pages"
           >
 
             <div className="adaptive-row adaptive-between">
 
               <h2 className="adaptive-section-heading">
-                Diğer
+                More
               </h2>
 
               <button
                 type="button"
                 className="adaptive-icon-button"
-                aria-label="Menüyü kapat"
+                aria-label="Close menu"
                 onClick={() =>
                   setMobileMenuOpen(false)
                 }
@@ -728,7 +743,7 @@ const legacyPage = !adaptivePages.has(pathname);
               </span>
 
               <span className="adaptive-grow">
-                Yeni görünüm tercihleri
+                New display preferences
               </span>
 
               <ChevronRight size={20} />
@@ -814,7 +829,7 @@ const legacyPage = !adaptivePages.has(pathname);
             </span>
 
             <span>
-              Diğer
+              More
             </span>
 
           </button>

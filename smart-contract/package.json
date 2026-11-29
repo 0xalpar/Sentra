@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "fixture": "node scripts/create-local-mint.cjs",
-    "test": "node --test --test-concurrency=1 tests/vault.test.cjs tests/firewall.test.cjs"
+    "test": "node --test --test-concurrency=1 tests/vault.test.cjs tests/firewall.test.cjs tests/firewall-edges.test.cjs",
+    "test:unit": "node --test tests/agent-lib.test.cjs"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",

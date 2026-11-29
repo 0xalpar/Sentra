@@ -1,8 +1,9 @@
+**/*keypair*.json
+.anchor
+.env*
 .git
+.keys
+fixtures
 node_modules
 target
-.anchor
-fixtures
 test-ledger
-.env*
-**/*keypair*.json

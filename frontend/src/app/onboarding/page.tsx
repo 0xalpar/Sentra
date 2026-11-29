@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import Link from "next/link";
+import { modeLabel } from "../../lib/runtime-config";
 
 import {
   ShieldCheck,
@@ -364,7 +365,7 @@ function OnboardingContent() {
           <div>
 
             <p className="adaptive-section-heading">
-              AgentVault.
+              Sentra.
             </p>
 
             <p className="adaptive-small">
@@ -438,7 +439,7 @@ function OnboardingContent() {
 
             <p className="adaptive-description adaptive-onboarding-center">
 
-              AgentVault deneyiminiz
+              Sentra deneyiminiz
               kişiselleştirildi.
 
             </p>
@@ -627,9 +628,9 @@ function OnboardingContent() {
                 style={{ color: "inherit" }}
               >
 
-                Şu anda demo ortamındasınız.
-                Gerçek para veya blockchain
-                işlemi kullanılmaz.
+                {modeLabel() === "Demo"
+                  ? "Şu anda demo ortamındasınız. Gerçek para veya blockchain işlemi kullanılmaz."
+                  : `Solana ${modeLabel()} test ağındasınız. İşlemler zincire yazılır ama yalnızca test USDC kullanılır; gerçek para kullanmayın.`}
 
               </p>
 
@@ -1030,7 +1031,7 @@ function OnboardingContent() {
         }}
       >
 
-        AgentVault — Adaptive One 2.0
+        Sentra — Adaptive One 2.0
 
         <br />
 

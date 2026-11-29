@@ -38,21 +38,29 @@ test('Vault PDA lifecycle and authorization (local validator only)', async t => 
   });
   await t.test('reject attacker freeze and withdrawal',async()=>{
     const attacker=Keypair.generate();
-    await assert.rejects(program.methods.setFrozen(true).accountsStrict({owner:attacker.publicKey,vault}).signers([attacker]).rpc());
+    const [guard]=PublicKey.findProgramAddressSync([Buffer.from('guard'),vault.toBuffer()],program.programId);
+    await assert.rejects(program.methods.setAgentEmergency(true).accountsStrict({owner:attacker.publicKey,vault,guard,systemProgram:SystemProgram.programId}).signers([attacker]).rpc());
     await assert.rejects(program.methods.withdraw(amount(1)).accountsStrict({...transfer,owner:attacker.publicKey}).signers([attacker]).rpc());
-    assert.equal((await program.account.vault.fetch(vault)).frozen,false); assert.equal(await balance(),25_000_000n);
+    assert.equal(await balance(),25_000_000n);
+  });
+  await t.test('legacy vault-level stop instruction is gone',()=>{
+    assert.equal(program.idl.instructions.some(i=>i.name==='set_frozen'||i.name==='setFrozen'),false);
   });
   await t.test('agent stop preserves owner withdrawal and deposit',async()=>{
-    await program.methods.setFrozen(true).accountsStrict({owner,vault}).rpc();
-    assert.equal((await program.account.vault.fetch(vault)).frozen,true);
+    const [guard]=PublicKey.findProgramAddressSync([Buffer.from('guard'),vault.toBuffer()],program.programId);
+    const stop=frozen=>program.methods.setAgentEmergency(frozen).accountsStrict({owner,vault,guard,systemProgram:SystemProgram.programId}).rpc();
+    await stop(true);
+    const stopped=await program.account.vaultGuard.fetch(guard);
+    assert.equal(stopped.frozen,true);
     const before=(await spl.getAccount(provider.connection,ownerToken)).amount;
     await program.methods.withdraw(amount(1_000_000)).accountsStrict(transfer).rpc();
     assert.equal((await spl.getAccount(provider.connection,ownerToken)).amount,before+1_000_000n);
-    assert.equal((await program.account.vault.fetch(vault)).frozen,true);
     await program.methods.deposit(amount(5_000_000)).accountsStrict(transfer).rpc(); assert.equal(await balance(),29_000_000n);
+    await stop(false);
+    const lifted=await program.account.vaultGuard.fetch(guard);
+    assert.equal(lifted.frozen,false); assert.ok(lifted.epoch.eq(stopped.epoch),'lifting the stop keeps the epoch');
   });
-  await t.test('unfreeze and withdraw 10 USDC',async()=>{
-    await program.methods.setFrozen(false).accountsStrict({owner,vault}).rpc();
+  await t.test('withdraw 10 USDC after the stop is lifted',async()=>{
     const before=(await spl.getAccount(provider.connection,ownerToken)).amount;
     await program.methods.withdraw(amount(10_000_000)).accountsStrict(transfer).rpc();
     assert.equal(await balance(),19_000_000n); assert.equal((await spl.getAccount(provider.connection,ownerToken)).amount,before+10_000_000n);

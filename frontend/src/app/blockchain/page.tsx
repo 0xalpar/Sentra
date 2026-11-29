@@ -19,15 +19,18 @@ import {
 import WalletConnectionCard from "../../components/WalletConnectionCard";
 import { useWalletConnection } from "../../components/WalletProvider";
 import { useAdaptive } from "../../components/AdaptiveProvider";
+import ChainConfigGuard from "../../components/ChainConfigGuard";
+import { chainModeRequested } from "../../lib/runtime-config";
 
 import {
-  inspectLocalnet,
-  localConnection,
-  readVaults,
-} from "../../lib/agentvault-localnet";
+  chainConnection,
+  chainLabel,
+  inspectChain,
+  readChainVaults,
+} from "../../lib/chain-network";
 
-type Snapshot = Awaited<ReturnType<typeof inspectLocalnet>>;
-type Vaults = Awaited<ReturnType<typeof readVaults>>;
+type Snapshot = Awaited<ReturnType<typeof inspectChain>>;
+type Vaults = Awaited<ReturnType<typeof readChainVaults>>;
 
 type BlockchainState = {
   address?: string;
@@ -37,7 +40,7 @@ type BlockchainState = {
   error?: string;
 };
 
-export default function BlockchainPage() {
+function ChainOverview() {
   const { connection } = useWalletConnection();
   const { preferences } = useAdaptive();
 
@@ -54,12 +57,12 @@ export default function BlockchainPage() {
 
     async function load() {
       try {
-        const c = localConnection();
+        const c = chainConnection();
 
-        const network = await inspectLocalnet(c);
+        const network = await inspectChain(c);
 
         const vaults = address
-          ? await readVaults(c, address)
+          ? await readChainVaults(c, address)
           : undefined;
 
         if (!cancelled) {
@@ -150,7 +153,7 @@ export default function BlockchainPage() {
             lineHeight: 1.7,
           }}
         >
-          Solana Localnet bağlantınızı kontrol edin ve
+          Solana {chainLabel} bağlantınızı kontrol edin ve
           blockchain üzerindeki kasalarınızı görüntüleyin.
         </p>
 
@@ -168,7 +171,7 @@ export default function BlockchainPage() {
           <ShieldCheck size={20} />
 
           <span>
-            Localnet — Yalnızca test ortamı.
+            {chainLabel} — Yalnızca test ortamı.
             Gerçek para kullanılmaz.
           </span>
         </div>
@@ -269,7 +272,7 @@ export default function BlockchainPage() {
 
                 <p style={{ marginTop: 4 }}>
                   Solana {current.network.version}
-                  {" · "}Localnet
+                  {" · "}{chainLabel}
                 </p>
               </div>
             </div>
@@ -529,23 +532,23 @@ export default function BlockchainPage() {
                     gap: 6,
                     padding: "6px 10px",
                     borderRadius: 8,
-                    background: v.frozen
+                    background: v.agentStop
                       ? "var(--ad-warning-bg)"
                       : "var(--ad-success-bg)",
-                    color: v.frozen
+                    color: v.agentStop
                       ? "var(--ad-warning)"
                       : "var(--ad-success)",
                   }}
                 >
-                  {v.frozen ? (
+                  {v.agentStop ? (
                     <Lock size={15} />
                   ) : (
                     <Unlock size={15} />
                   )}
 
-                  {v.frozen
-                    ? "Dondurulmuş"
-                    : "Aktif"}
+                  {v.agentStop
+                    ? "Agent ödemeleri durduruldu"
+                    : "Agent ödemeleri açık"}
                 </span>
               </div>
 
@@ -609,11 +612,27 @@ export default function BlockchainPage() {
           lineHeight: 1.6,
         }}
       >
-        AgentVault · Solana Localnet
+        Sentra · Solana {chainLabel}
         <br />
         Bu ekran yalnızca blockchain verilerini okur.
         Demo bakiyeler ve blockchain bakiyeleri ayrıdır.
       </p>
     </main>
   );
+}
+
+/** In demo mode nothing is read from chain; the page says so instead of reporting a failed check. */
+export default function BlockchainPage() {
+  if (!chainModeRequested) {
+    return <div className="adaptive-stack">
+      <header><p className="adaptive-small">SOLANA</p><h1 className="adaptive-heading">Zincirdeki kasalarım</h1></header>
+      <section className="adaptive-card adaptive-stack" role="status">
+        <strong>Bu site demo modunda çalışıyor</strong>
+        <p>Demo modunda hiçbir veri zincirden okunmaz; kasa, agent ve ödemeler tarayıcınızda simüle edilir ve gerçek cüzdanınızdan para çıkmaz.</p>
+        <p className="adaptive-small">Zincirdeki kasalar, program Devnet’e dağıtıldıktan sonra uygulama chain modunda yayınlandığında burada görünür.</p>
+        <Link href="/vault" className="adaptive-button adaptive-button-secondary">Demo kasaya dön</Link>
+      </section>
+    </div>;
+  }
+  return <ChainConfigGuard><ChainOverview/></ChainConfigGuard>;
 }

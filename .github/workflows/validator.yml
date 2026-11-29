@@ -1,0 +1,46 @@
+name: VaultGuard SBF build and local validator
+
+# Heavy: builds the Docker toolchain image (Solana 2.3.0, Anchor 0.32.1 from source), the SBF
+# program and runs every validator test on a disposable ledger. Manual, and on PRs that touch the
+# contract. No Devnet or Mainnet access.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'smart-contract/**'
+      - '.github/workflows/validator.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vaultguard-validator-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: smart-contract
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build toolchain image
+        run: docker compose build chain
+      - run: docker compose up -d chain
+      - name: SBF build (throwaway program key, synced into declare_id for this run only)
+        run: docker compose exec -T chain bash docker/build.sh
+      - name: Built IDL matches the frontend IDL (address excluded)
+        run: |
+          docker compose cp chain:/workspace/target/idl/agentvault.json /tmp/built-idl.json
+          node scripts/check-program-id.cjs --built /tmp/built-idl.json --ignore-address
+      - name: Vault, firewall and edge-case tests on a disposable validator
+        run: docker compose exec -T chain bash docker/local-test.sh
+      - name: Validator log on failure
+        if: failure()
+        run: docker compose exec -T chain tail -200 /ledger/validator.log || true
+      - if: always()
+        run: docker compose down

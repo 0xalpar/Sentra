@@ -1,7 +1,11 @@
 target/
 node_modules/
 .anchor/
+# scripts/create-local-mint.cjs her çalıştırmada yeniden üretir (yerel cüzdana özgü)
 fixtures/
 test-ledger/
 *.keypair.json
 .env*
+*-keypair.json
+.keys/
+*.backup

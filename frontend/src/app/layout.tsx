@@ -19,12 +19,15 @@ import WalletProvider from "../components/WalletProvider";
 
 import DemoVaultProvider from "../components/DemoVaultProvider";
 
+import ChainAlerts from "../components/ChainAlerts";
+
 import AdaptiveShell
   from "../components/AdaptiveShell";
 
 import "./globals.css";
 import "./adaptive.css";
 import "./adaptive-shell.css";
+import "./chain.css";
 import "./wallet-connection.css";
 
 /* ==========================================
@@ -48,12 +51,12 @@ const geistMono = Geist_Mono({
 ========================================== */
 
 export const metadata: Metadata = {
-  title: "AgentVault — Adaptive One 2.0",
+  title: "Sentra — Adaptive One 2.0",
 
   description:
-    "Paranızı ve dijital asistanlarınızı kolayca yönetin.",
+    "Manage your money and AI agents with ease.",
 
-  applicationName: "AgentVault",
+  applicationName: "Sentra",
 };
 
 /* ==========================================
@@ -76,7 +79,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr">
+    <html lang="en">
 
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
@@ -89,6 +92,8 @@ export default function RootLayout({
             <WalletProvider>
             <DemoVaultProvider>
             <AdaptiveShell>
+
+              <ChainAlerts />
 
               {children}
 

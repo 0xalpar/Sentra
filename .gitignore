@@ -1,0 +1,21 @@
+# Bağımlılıklar ve derleme çıktıları — asla commit edilmez
+node_modules/
+.next/
+out/
+target/
+*.tsbuildinfo
+
+# Ortam dosyaları ve anahtarlar
+.env*
+!.env.example
+*.keypair.json
+*-keypair.json
+.keys/
+id.json
+
+# Yedekler ve geçici dosyalar
+*.backup
+*.bak
+*.log
+.DS_Store
+Thumbs.db

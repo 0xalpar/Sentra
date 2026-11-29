@@ -17,11 +17,11 @@ export default function NexusFooter() {
           <div>
 
             <p className="text-sm font-medium">
-              AgentVault.
+              Sentra.
             </p>
 
             <p className="mt-1 text-[10px] text-muted">
-              © 2026 AgentVault
+              © 2026 Sentra
             </p>
 
           </div>

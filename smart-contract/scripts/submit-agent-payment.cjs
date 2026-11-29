@@ -1,59 +1,42 @@
-const fs = require('node:fs');
-const { BN, Program } = require('@coral-xyz/anchor');
-const { Connection, Keypair, PublicKey, SystemProgram, Transaction } = require('@solana/web3.js');
-const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
-const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
-const getTokenAddress = (mint, owner) => PublicKey.findProgramAddressSync(
-  [owner.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mint.toBuffer()],
-  ASSOCIATED_TOKEN_PROGRAM_ID,
-)[0];
+// Signs one payment request with the agent's own key and sends it through the VaultGuard API.
+// Network, RPC, API URL and program ID come from the environment; see scripts/agent-lib.cjs.
+//
+// Exit codes: 0 paid · 10 waiting for the owner · 11 result not known yet · 20 rejected ·
+// 21 expired · 30 invalid request · 31 configuration · 40 RPC/API unavailable.
+// Only the request address, outcome and reason are printed; never the key or the transaction.
+const {PublicKey} = require('@solana/web3.js');
+const lib = require('./agent-lib.cjs');
 
 async function main() {
   const [keyFile, vaultAddress, recipientAddress, amountText, nonceText, recipientLabel] = process.argv.slice(2);
-  if (!keyFile || !recipientLabel?.trim() || Buffer.byteLength(recipientLabel) > 64 || !/^[1-9]\d{0,19}$/.test(amountText ?? '') || !/^[1-9]\d{0,19}$/.test(nonceText ?? '')) {
-    throw Error('Usage: node scripts/submit-agent-payment.cjs <local agent keypair file> <vault> <recipient wallet> <micro-USDC> <nonce> <recipient-label>');
+  if (!keyFile || !vaultAddress || !recipientAddress || !recipientLabel?.trim() || Buffer.byteLength(recipientLabel) > 64) {
+    throw new lib.LibError('invalid', 'Kullanım: node scripts/submit-agent-payment.cjs <agent keypair dosyası> <kasa> <alıcı cüzdan> <micro-USDC> <nonce> <alıcı etiketi>');
   }
-  const amount = new BN(amountText);
-  const nonce = new BN(nonceText);
-  if (amount.bitLength() > 64 || nonce.bitLength() > 64) throw Error('Amount and nonce must fit into u64.');
+  let amount, nonce, vault, recipient, signer, config;
+  try {
+    amount = lib.u64(amountText, 'Tutar (micro-USDC)');
+    nonce = lib.u64(nonceText, 'Nonce');
+    vault = new PublicKey(vaultAddress);
+    recipient = new PublicKey(recipientAddress);
+  } catch (error) { throw new lib.LibError('invalid', error.message); }
+  try { signer = lib.readKeypair(keyFile); } catch (error) { throw new lib.LibError('config', 'Agent anahtar dosyası okunamadı: ' + error.message); }
+  try { config = lib.settings(); } catch (error) { throw new lib.LibError('config', error.message); }
 
-  const signer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(keyFile, 'utf8'))));
-  const vault = new PublicKey(vaultAddress);
-  const recipient = new PublicKey(recipientAddress);
-  const mint = new PublicKey('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU');
-  const connection = new Connection('http://127.0.0.1:8899', 'confirmed');
-  const program = new Program(require('../target/idl/agentvault.json'), { connection });
-  const derive = (...seeds) => PublicKey.findProgramAddressSync(seeds, program.programId)[0];
-  const agent = derive(Buffer.from('agent'), vault.toBuffer(), signer.publicKey.toBuffer());
-  const guard = derive(Buffer.from('guard'), vault.toBuffer());
-  const request = derive(Buffer.from('request'), agent.toBuffer(), nonce.toArrayLike(Buffer, 'le', 8));
+  const {connection, program} = lib.openProgram(config);
+  await lib.assertCluster(connection, config);
+  const {agent, request} = lib.addresses(program.programId, vault, signer.publicKey, nonce);
+  const account = await program.account.agentRegistration.fetchNullable(agent);
+  if (!account) throw new lib.LibError('invalid', 'Bu anahtar bu kasada kayıtlı değil. Kasa sahibi önce Asistanlarım ekranından kaydetmeli.');
   const existing = await program.account.paymentRequest.fetchNullable(request);
-  if (existing) {
-    if (!existing.recipient.equals(recipient) || !existing.amount.eq(amount) || existing.recipientLabel !== recipientLabel) throw Error('This nonce is already assigned to a different payment.');
-    console.log(JSON.stringify({ requestId:request.toBase58(), status:existing.status, reason:existing.reason }));
-    return;
-  }
-  const account = await program.account.agentRegistration.fetch(agent);
-  if (!account.key.equals(signer.publicKey) || !nonce.gt(account.lastNonce)) throw Error('Agent registration or request nonce does not match.');
-  const expiresAt = new BN(Math.floor(Date.now() / 1000) + 300);
-  const instruction = await program.methods.submitPayment(nonce,amount,expiresAt,recipientLabel).accountsStrict({
-    agentSigner:signer.publicKey, vault, agent, request, guard, mint, recipient,
-    vaultToken:getTokenAddress(mint,vault),
-    recipientToken:getTokenAddress(mint,recipient),
-    tokenProgram:TOKEN_PROGRAM_ID, associatedTokenProgram:ASSOCIATED_TOKEN_PROGRAM_ID,
-    systemProgram:SystemProgram.programId,
-  }).instruction();
+  if (!existing && !nonce.gt(account.lastNonce)) throw new lib.LibError('invalid', `Nonce, son kullanılan değerden (${account.lastNonce.toString()}) büyük olmalı.`);
 
-  const block = await connection.getLatestBlockhash();
-  const tx = new Transaction({ feePayer:signer.publicKey, ...block }).add(instruction);
-  tx.sign(signer);
-  const response = await fetch('http://127.0.0.1:3000/api/agent/payments', {
-    method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({transaction:tx.serialize().toString('base64')}),
-    signal:AbortSignal.timeout(15_000),
-  });
-  console.log(await response.text());
-  if (!response.ok) process.exitCode = 1;
+  const result = await lib.submitAndWait({config, connection, program, signer, vault, recipient, amount, nonce, label: recipientLabel});
+  console.log(JSON.stringify({requestId: result.request.toBase58(), outcome: result.outcome, reused: Boolean(result.reused), exitCode: result.exitCode}));
+  console.error(result.text);
+  process.exitCode = result.exitCode;
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = error instanceof lib.LibError ? lib.EXIT[error.kind] ?? lib.EXIT.invalid : lib.EXIT.infrastructure;
+});
