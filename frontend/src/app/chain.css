@@ -38,3 +38,9 @@
 .sx-meter { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ad-muted); }
 .sx-meter div { height: 6px; border-radius: 999px; background: var(--ad-surface-secondary); overflow: hidden; }
 .sx-meter i { display: block; height: 100%; background: var(--ad-accent); border-radius: 999px; }
+
+.sx-details > summary { cursor: pointer; font-weight: 700; color: var(--ad-accent); list-style: none; }
+.sx-details > summary::before { content: "▸ "; }
+.sx-details[open] > summary::before { content: "▾ "; }
+.sx-details[open] > summary { margin-bottom: 12px; }
+.sx-details > form.adaptive-card { border: 0; box-shadow: none; padding: 0; background: transparent; }

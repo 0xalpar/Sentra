@@ -311,10 +311,10 @@ function Workspace({view}: {view: View}) {
       </>}
 
       {view === 'agents' && <>
-        {policyForm()}
+        <TestAgentPanel key={activeVault.address} owner={owner!} vault={activeVault.address} agents={agents} locked={locked} frozen={guard.frozen} runOwner={(action, build) => execute(action, build)} onChanged={refresh}/>
         {states.map(({row, state}) => agentCard(row, state, statusButtons(row, state)))}
         {!agents.length && <p>No agents registered to this vault.</p>}
-        <TestAgentPanel key={activeVault.address} owner={owner!} vault={activeVault.address} agents={agents} locked={locked} frozen={guard.frozen} runOwner={(action, build) => execute(action, build)} onChanged={refresh}/>
+        <details className="adaptive-card sx-details"><summary>Register an agent manually (your own agent key)</summary>{policyForm()}</details>
       </>}
 
       {view === 'policies' && <>
@@ -328,7 +328,7 @@ function Workspace({view}: {view: View}) {
           <h2 className="adaptive-section-heading">Waiting to be re-enabled</h2>
           {states.filter(s => s.state === 'needs_reactivation').map(({row, state}) => agentCard(row, state, statusButtons(row, state)))}
         </section>}
-        {states.filter(s => s.state !== 'revoked').map(({row, state}) => agentCard(row, state, policyForm(row)))}
+        {states.filter(s => s.state !== 'revoked').map(({row, state}) => agentCard(row, state, <details className="sx-details"><summary>Edit spending rules</summary>{policyForm(row)}</details>))}
       </>}
 
       {view === 'approvals' && <>
