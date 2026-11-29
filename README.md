@@ -1,179 +1,146 @@
-# VaultGuard
+# Sentra
 
-AI agent’ları ile kullanıcının Solana cüzdanı arasında duran, kurallarla korunan bir kasa. Hackathon MVP’sidir; yalnızca Localnet ve Devnet üzerinde test USDC ile çalışır. Bağımsız güvenlik denetimi yapılmamıştır ve Mainnet’e dağıtılmamıştır.
+**Sentra is an on-chain spending firewall that lets people give AI agents a budget on Solana without ever handing over their wallet key.**
 
-> **Kanıtlanan seviye:** Devnet’e dağıtıldı. SBF derlemesi ve tüm Localnet validator testleri GitHub Actions’ta ve ekip makinesinde geçiyor.
+The owner deposits USDC into a vault controlled by a Solana program, registers each agent with its own key and sets limits. Every agent payment is a signed request that the program checks against those rules: it pays, waits for the owner's approval, or rejects and counts a violation.
+
+> **Status: hackathon MVP on Solana Devnet with test USDC only.** Not audited and not deployed to Mainnet.
 >
-> - Program: [`2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9`](https://explorer.solana.com/address/2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9?cluster=devnet) · yükseltme yetkisi `3ecGiBakokqTS177ER7hnARaWaetTeCACxzvxBaruyU2` (ekip cüzdanı) · [dağıtım işlemi](https://explorer.solana.com/tx/2ZLVFQM5EqE1xwro5poMHgQfpLgQWLQpxLSC282RyBJeUJtQg9czKwFz5GFho67YVWzHwvUuzar34ytu4vhkzXo9?cluster=devnet)
-> - Uygulama: https://sentra-lime-pi.vercel.app (Vercel)
-> - Phantom/Solflare ile uçtan uca duman testi henüz yapılmadı; bağımsız güvenlik denetimi yok.
+> - Live app: https://sentra-lime-pi.vercel.app
+> - Program ID: [`2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9`](https://explorer.solana.com/address/2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9?cluster=devnet) · [deploy transaction](https://explorer.solana.com/tx/2ZLVFQM5EqE1xwro5poMHgQfpLgQWLQpxLSC282RyBJeUJtQg9czKwFz5GFho67YVWzHwvUuzar34ytu4vhkzXo9?cluster=devnet) · upgrade authority `3ecGiBakokqTS177ER7hnARaWaetTeCACxzvxBaruyU2` (team wallet)
+> - Demo video: _link added at submission_
 
-## Problem ve çözüm
+## Problem
 
-Ödeme yetkisi verilen bir agent bugün genellikle cüzdanın anahtarına erişir. Anahtar çalınır, agent taklit edilir, manipüle edilir veya prompt injection ile yönlendirilirse cüzdandaki her şey risk altındadır.
+An AI agent that pays for things usually gets the wallet's private key or a custodial API key. If that key leaks, or the agent is tricked by prompt injection or a fake invoice, everything in the wallet is exposed. There is no per-agent limit, no allow list and no off switch that the owner controls and that the agent cannot bypass.
 
-VaultGuard’da agent cüzdana dokunmaz. Kasa sahibi parayı cüzdanına bağlı bir **Vault PDA**’ya yatırır, agent’ı kaydeder ve kurallarını belirler. Agent her ödeme için kendi anahtarıyla imzalı bir talep gönderir. Kararı **akıllı kontrat** verir; sunucu ve arayüz yalnızca iletir ve gösterir.
+**User:** a person or small team running AI agents (trading, subscriptions, procurement bots) who wants each agent to spend only within rules they set.
 
-## Mimari ve güven sınırları
+## How it works
 
+1. The owner connects Phantom or Solflare, creates a **vault** (a program-derived account) and deposits test USDC.
+2. The owner registers an agent by its public key and sets a per-transfer limit, a daily limit, a total limit, an allow list and a block list.
+3. The agent signs a `submit_payment` request with its own key. It never holds the owner's key.
+4. The program decides: **paid** (rules met and recipient allowed), **pending owner approval** (rules met, recipient not on the allow list) or **rejected** (limit, block list, stop or expiry). Rule breaks by a verified agent are counted; five suspend the agent.
+5. The owner can approve or reject pending requests, pause or revoke an agent, trigger an **emergency stop** for all agent payments, and always withdraw to their own wallet.
+
+## Why Solana
+
+- **The rules live in a program, not a server.** Limits, counters and the emergency stop are enforced by the Solana program, so neither our API nor a compromised frontend can move funds outside the rules.
+- **Program-derived accounts** give each vault, agent registration (AgentID) and payment request its own address derived from the owner, agent key and nonce. Replays and cross-vault use fail by construction.
+- **Fast, cheap transactions** make per-payment checks practical: every agent payment is its own on-chain decision with a public receipt.
+- **SPL USDC** is the unit of account, so limits mean dollars.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A["AI agent<br/>(own key)"] -- "signed submit_payment" --> API["Payment API<br/>(Next.js route, relays only)"]
+  API -- "same signed bytes" --> P["Sentra program<br/>(Anchor, Devnet)"]
+  O["Owner wallet<br/>(Phantom / Solflare)"] -- "create vault, deposit, rules,<br/>approve, stop, withdraw" --> P
+  P --> V["Vault PDA<br/>+ USDC token account"]
+  V -- "USDC" --> R["Recipient"]
+  P --> PR["PaymentRequest PDA<br/>(public receipt)"]
+  UI["Web app"] -. "reads chain state" .-> P
 ```
-Agent (kendi anahtarı) ──imzalı submitPayment──▶ VaultGuard API ──aynı baytlar──▶ Solana programı ──▶ Vault PDA ──▶ alıcı
-Kasa sahibi (Phantom/Solflare) ──kasa, kurallar, onay, acil durdurma (cüzdan imzası)──▶ Solana programı
-```
 
-| Bileşen | Güvenilen | Güvenilmeyen |
+| Component | Path | Role |
 | --- | --- | --- |
-| Solana programı (`smart-contract/programs/agentvault`) | Tek karar verici: kimlik (imza + PDA), kurallar, sayaçlar, ödeme | — |
-| Ödeme API’si (`frontend/src/app/api/agent/payments`) | Biçim kontrolü ve iletme | Ödeme kararı vermez, agent anahtarı tutmaz, imza atmaz |
-| Arayüz | Kasa sahibinin cüzdanıyla imzaladığı işlemler | Zincirdeki veriyi yalnızca gösterir |
-| Agent | Kendi anahtarını korur | Etiket (`recipient_label`) yalnızca beyandır; kimlik veya onay kanıtı değildir |
+| Solana program | `smart-contract/programs/agentvault` | The only decision maker: identity (signature + PDA), rules, counters, payouts |
+| Payment API | `frontend/src/app/api/agent/payments` | Validates shape, relays the agent-signed transaction, reports the receipt. Holds no keys, signs nothing |
+| Web app | `frontend` (Next.js) | Owner screens; every change is signed in the owner's wallet |
+| Agent CLI | `smart-contract/scripts` | Reference agent: key generation, payment submit, scripted demo |
 
-Program kuralları:
+Program rules in short: evaluation order is expiry → agent status → emergency stop epoch → block list → per-transfer → daily (Istanbul day) → total → balance → allow list. Nonces strictly increase and each nonce maps to one request account. Revocation is permanent. The emergency stop invalidates pending requests; each agent must then be re-enabled. Lists hold up to 10 addresses each, 16 in total, so a registration always fits one transaction.
 
-- AgentID, kasa adresi ile agent public key’inden türeyen PDA’dır; her kayıt tek bir kasaya bağlıdır.
-- Nonce kesin artar; talep hesabı nonce’tan türediği için bir nonce en fazla bir ödeme üretir. Son geçerlilik en fazla 24 saattir.
-- Değerlendirme sırası: süre → agent durumu → acil durdurma dönemi → yasaklı liste → işlem başı limit → günlük limit (Türkiye saatiyle 00:00–00:00) → toplam limit → bakiye → izinli liste. Yasaklı liste izinli listeden ve sahip onayından önce gelir.
-- İzinli liste dışındaki, diğer kurallara uyan talep reddedilmez; sahip onayına düşer. Onay sırasında durum, dönem, süre, bakiye ve tüm limitler yeniden kontrol edilir.
-- Yalnızca kimliği doğrulanmış agent’ın sıfır tutar, yasaklı alıcı ve limit aşımları ihlal sayılır. Sahte imza, yanlış hesap veya yanlış program işlemi baştan düşürür ve kimsenin sayacını artıramaz. Beşinci ihlal agent’ı askıya alır; yeniden etkinleştirme yalnızca ihlal sayacını sıfırlar.
-- `revoked` kalıcıdır. Bu MVP’de agent silme, yeniden kayıt ve anahtar rotasyonu yoktur.
-- Acil durdurma (`set_agent_emergency`) yalnızca agent ödemelerini durdurur ve dönemi ilerletir: bekleyen talepler geçersizleşir, durdurma kalktıktan sonra her agent ayrı ayrı yeniden etkinleştirilmelidir. Sahip her zaman para yatırır ve kendi cüzdanına çeker. Eski `set_frozen` kaldırıldı; `Vault.frozen` alanı yalnızca hesap düzeni için duruyor ve okunmuyor.
-- Kural listeleri liste başına en fazla 10, toplam 16 adrestir; bu, cüzdanın eklediği talimatlarla birlikte bile kaydın tek işleme sığmasını sağlar.
+## What works today (Devnet)
 
-## Modlar
+- Program deployed on Devnet; source, tests and IDL in this repo.
+- Owner flow in the live app: connect wallet (signed ownership proof), create vault, deposit, withdraw, register agent, edit rules, pause/enable/revoke, emergency stop, approve/reject, on-chain payment history with explorer links. Vault creation, deposit and agent registration were done by the team with Solflare on Devnet.
+- Agent flow through the payment API with a real agent key: the CLI (`smart-contract/scripts`) and the in-browser **Test agent** panel on *My Agents*.
+- Wallet-added Compute Budget and Lighthouse instructions are accepted; any other change by the wallet is refused before sending.
 
-| Mod | Ne gösterir | Nasıl açılır |
-| --- | --- | --- |
-| Demo | Tarayıcıda simüle edilmiş veri. Zincir güvenliği yoktur. | Varsayılan (`NEXT_PUBLIC_VAULTGUARD_MODE=demo` veya boş) |
-| Localnet | Docker’daki yerel validator | `chain` + `localnet` |
-| Devnet | Solana Devnet, Circle Devnet USDC | `chain` + `devnet` + dağıtılmış program ID |
+## Honest notes: mocks, test-only and hardcoded parts
 
-Arayüzün üst çubuğunda her zaman `Demo`, `Localnet` veya `Devnet` etiketi görünür. Chain modunda demo verisi gösterilmez; yapılandırma geçersizse ekranlar demo’ya veya Localnet’e düşmek yerine nedenini yazar.
+- **Test USDC only.** The program accepts only Circle's Devnet USDC mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` (hardcoded) with 6 decimals.
+- **Test agent panel** keeps a throwaway agent key in the browser's localStorage. It exists so judges can try agent payments without a terminal; it is not how real agents should hold keys.
+- **Demo mode** (`NEXT_PUBLIC_VAULTGUARD_MODE=demo`) simulates data in the browser and is labelled as such. The live app runs in chain mode.
+- **RPC:** the app uses the public Devnet RPC, which can rate-limit; a private RPC can be set server-side.
+- **In-memory only:** API rate limiting and the log of requests rejected before reaching the chain.
+- The daily limit window is fixed to Istanbul time (UTC+3). The onboarding guide is still in Turkish.
+- No model-driven agent ships in this repo, so prompt-injection resistance is tested at the contract level (labels and API text never affect the decision), not against an LLM.
 
-## Ortam değişkenleri
+## Roadmap (not built)
 
-`frontend/.env.example` dosyasını `.env.local` olarak kopyalayın.
+- **Private agent positions with Helius Privacy Rings:** keep vault rules public and move the agent's trading balance into a confidential balance so amounts are hidden. Today only a disabled status page exists (`/privacy-lab`); every call returns `not_integrated`. No Sentra payment is private.
+- Independent audit, multisig upgrade authority, Mainnet deployment with production USDC.
+- Persistent rate limiting and audit logs, email/push alerts, SDK for agent frameworks.
 
-| Değişken | Taraf | Açıklama |
-| --- | --- | --- |
-| `NEXT_PUBLIC_VAULTGUARD_MODE` | tarayıcı | `demo` veya `chain` |
-| `NEXT_PUBLIC_SOLANA_NETWORK` | tarayıcı | `localnet` veya `devnet` (chain modunda zorunlu) |
-| `NEXT_PUBLIC_SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_WS_URL` | tarayıcı | Localnet’te `http://127.0.0.1:8899` / `ws://127.0.0.1:8900`. Devnet’te varsayılan resmî RPC; https olmalı ve anahtar içeremez |
-| `NEXT_PUBLIC_AGENTVAULT_PROGRAM_ID` | tarayıcı | `declare_id!`, `Anchor.toml` ve `frontend/src/idl/agentvault.json` ile aynı olmalı |
-| `NEXT_PUBLIC_USDC_MINT` | tarayıcı | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` (Circle Devnet USDC; program yalnızca bunu kabul eder) |
-| `VAULTGUARD_AGENT_API` | sunucu | Ağ adıyla aynıysa ödeme API’si açılır |
-| `VAULTGUARD_SERVER_RPC_URL` | sunucu | İsteğe bağlı özel RPC (ör. Helius anahtarlı adres). Tarayıcıya gitmez |
-| `VAULTGUARD_PRIVACY_LAB`, `HELIUS_API_KEY` | sunucu | Deneysel Privacy Lab bayrağı (varsayılan `off`); anahtar asla döndürülmez |
+## Run it
 
-Agent CLI’ı için: `VAULTGUARD_NETWORK` (`localnet`/`devnet`), `VAULTGUARD_RPC_URL`, `VAULTGUARD_API_URL`, `VAULTGUARD_PROGRAM_ID` (Devnet’te zorunlu).
-
-## Temiz kurulum
-
-Gereken: Node 22, Docker Desktop (Linux konteyner). Kontrat araçları (Rust 1.89, Solana 2.3.0, Anchor 0.32.1) Docker imajında gelir.
+Requirements: Node 22 and Docker Desktop. Rust 1.89, Solana 2.3.0 and Anchor 0.32.1 come in the Docker image.
 
 ```bash
-git clone https://github.com/0xalpar/VaultGuard && cd VaultGuard
-cd frontend && npm ci && cp .env.example .env.local && npm run dev   # demo modu: http://localhost:3000
+git clone https://github.com/0xalpar/sentra && cd sentra
+cd frontend && npm ci && cp .env.example .env.local && npm run dev   # demo mode at http://localhost:3000
 ```
 
-## Localnet
+Devnet mode: set `NEXT_PUBLIC_VAULTGUARD_MODE=chain`, `NEXT_PUBLIC_SOLANA_NETWORK=devnet`, `NEXT_PUBLIC_AGENTVAULT_PROGRAM_ID=2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9`, `NEXT_PUBLIC_USDC_MINT=4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` and `VAULTGUARD_AGENT_API=devnet` (see `frontend/.env.example`).
+
+Program build and local validator tests:
 
 ```bash
 cd smart-contract
 docker compose up -d --build
-docker compose exec chain bash docker/build.sh        # SBF (platform-tools v1.52) + IDL; ilk seferde yerel program anahtarı üretir ve anchor keys sync çalıştırır
-docker compose exec chain bash docker/local-test.sh   # tek kullanımlık ledger: vault, firewall ve uç durum testleri
-docker compose exec chain bash docker/local-start.sh  # arayüz için kalıcı ledger (RPC 127.0.0.1:8899)
+docker compose exec chain bash docker/build.sh        # SBF build (platform-tools v1.52) + IDL
+docker compose exec chain bash docker/local-test.sh   # fresh validator: vault, firewall and edge-case tests
+docker compose exec chain bash docker/devnet.sh status
 ```
 
-`local-start.sh` kalıcı ledger’daki program bu derlemeyle aynı değilse durur; hiçbir ledger’ı silmez. Yeni ledger için `-e LEDGER_DIR=/ledger/frontend-2`. `build.sh` program ID’yi değiştirdiyse `target/idl/agentvault.json`’u `frontend/src/idl/`’e kopyalayın ve `.env.local`’daki ID’yi güncelleyin; `node smart-contract/scripts/check-program-id.cjs` uyuşmazlığı gösterir.
+Run the reference agent against Devnet:
 
-## Devnet’e çıkış
+```bash
+docker compose exec chain node scripts/new-agent-key.cjs my-agent   # prints the public key only
+docker compose exec -e VAULTGUARD_NETWORK=devnet -e VAULTGUARD_PROGRAM_ID=2s4hxmZ21o4dcFS2Ly2WEQzqPgUb8n8RDTazY7PuHDz9 \
+  -e VAULTGUARD_API_URL=https://sentra-lime-pi.vercel.app chain \
+  node scripts/demo-agent.cjs .keys/my-agent.json <vault> <allowed recipient> <other recipient>
+```
 
-Bütün Localnet testleri geçmeden başlamayın. Yeni bir dağıtım anahtarı ekip tarafından üretilir ve saklanır; yerel test cüzdanları dağıtım yetkisi olarak kullanılmaz.
+## Try it as a judge (about 10 minutes)
 
-1. `docker compose exec chain bash docker/devnet.sh prepare` — dağıtım cüzdanı ve program anahtarı yedeği `smart-contract/.keys/` altında (git’e ve imaja girmez). Çıktı gereken SOL miktarını yazar.
-2. Dağıtım cüzdanına https://faucet.solana.com üzerinden Devnet SOL gönderin, `prepare`’i tekrar çalıştırın.
-3. `docker compose exec chain bash docker/devnet.sh deploy` (`evet` onayı ister) ve `... devnet.sh status`. Beklenen: `Program Id`, `Authority: <dağıtım cüzdanı>`.
-4. Program ID’yi `lib.rs`, `Anchor.toml`, `frontend/src/idl/agentvault.json` (`docker compose cp chain:/workspace/target/idl/agentvault.json ../frontend/src/idl/agentvault.json`) ve `.env.example` içinde eşitleyip commitleyin; `check-program-id.cjs` geçmeli.
-5. Frontend’i Devnet değerleriyle derleyin (`npm run build && npm start`) veya Node destekli bir barındırmaya (ör. Vercel) aynı değişkenlerle yükleyin. Ödeme API’si sunucu tarafında çalıştığı için statik barındırma yetmez.
-6. Duman testi: Phantom/Solflare’i Devnet’e alın, https://faucet.circle.com’dan Devnet USDC alın; kasa oluşturun, yatırın, agent kaydedin (`node scripts/new-agent-key.cjs odeme-agent`, agent anahtarına biraz Devnet SOL), `demo-agent.cjs` ile izinli ödeme / onay talebi / limit reddi, onay ve ret, beş ihlalle askıya alma ve yeniden etkinleştirme, acil durdurma, durdurmadayken sahibin çekmesi ve geçmiş. En az iki kullanıcı, iki kasa ve iki agent ile tekrarlayın; program ve işlem explorer bağlantılarını kaydedin.
+1. Install Phantom or Solflare and switch it to **Devnet**.
+2. Open the live app and connect the wallet.
+3. On **My Money**, use *Get test SOL* and *Get test USDC* (choose Solana Devnet on the faucet page), then *Create vault* and *Deposit*.
+4. On **My Agents**, scroll to **Test agent**: *Create public key* → send SOL → *Register with preset rules* → *Open request* (to your own wallet: paid instantly; to the new recipient: goes to **Approvals**) → *Try an over-limit request* (rejected, counted as a violation).
+5. On **Security**, press *Stop agent payments* and try another request; it is rejected. Then withdraw on **My Money**.
+
+Every step shows its transaction in Solana Explorer.
 
 ## Agent API
 
-`POST /api/agent/payments` — `Content-Type: application/json`, gövde en fazla 3000 bayt:
+`POST /api/agent/payments` with `{"transaction": "<base64 agent-signed transaction with one submit_payment instruction>"}`. Responses: `paid`, `pending_owner`, `rejected` + `reason`, `expired`, or `verifying` (202, poll `GET /api/agent/payments?requestId=<request address>`). Retrying with the same signed transaction is safe. Error codes include `INVALID_TRANSACTION`, `ACCOUNT_MISMATCH`, `NONCE_CONFLICT`, `SIMULATION_FAILED`, `RATE_LIMITED`, `RPC_UNAVAILABLE`. An HTTP 200 alone is not success; read `status`.
 
-```json
-{"transaction": "<base64, agent anahtarıyla imzalı, tek submitPayment talimatı içeren Solana işlemi>"}
-```
+## Tests
 
-Kabul koşulları: tek imzacı agent’ın kendisi (ücret ödeyen), tek talimat, yapılandırılmış programın `submitPayment`’ı, hesaplar beklenen sırada, etiket 1–64 bayt.
+| Command | Covers |
+| --- | --- |
+| `cd frontend && npm run typecheck && npx eslint src && npm test` | Types, lint and 70 unit tests: payment API, wallet proof, wallet-edit checks, config, pending-transaction recovery, transaction size, alerts |
+| `cd smart-contract && npm run test:unit` | Agent CLI (7 tests) |
+| `cargo test -p agentvault` | Program logic unit tests |
+| `docker/local-test.sh` | Local validator integration tests (17 subtests, passed on the team machine) |
+| `node smart-contract/scripts/check-program-id.cjs` | Program ID / IDL consistency |
 
-| HTTP | `status` / `code` | Anlam |
-| --- | --- | --- |
-| 200 | `paid` (`paid: true`) | Ödendi |
-| 200 | `pending_owner` | Kasa sahibinin onayını bekliyor |
-| 200 | `rejected` + `reason` | Kural nedeniyle reddedildi (ör. `over_daily_limit`, `denylisted_recipient`) |
-| 200 | `expired` | Süresi doldu |
-| 202 | `verifying` | Gönderildi, zincir sonucu henüz okunamadı; `GET` ile sorgulayın |
-| 400/413/415 | `INVALID_TRANSACTION`, `UNEXPECTED_INSTRUCTION`, `ACCOUNT_MISMATCH`, `INVALID_LABEL`, `BODY_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE` | İstek hatalı |
-| 409 | `NONCE_CONFLICT`, `BLOCKHASH_EXPIRED` | Nonce başka ödemeye ait / işlem artık işlenemez |
-| 422 | `SIMULATION_FAILED`, `CHAIN_REJECTED` | Program kayıt açmadan reddetti (kayıtsız agent, nonce, süre…) |
-| 429 | `RATE_LIMITED` | Sunucu örneği başına bellek içi sınır (en iyi çaba; üretim koruması değildir) |
-| 503 | `API_DISABLED`, `RPC_UNAVAILABLE` | API kapalı veya RPC erişilemiyor |
+GitHub Actions (`.github/workflows`) runs the frontend checks and the Docker SBF build with validator tests.
 
-HTTP 200 tek başına başarı değildir; `status` alanına bakın. Yeniden denemede **aynı imzalı işlemi** gönderin: talep zaten kayıtlıysa zincirden yanıtlanır ve tekrar gönderilmez. `GET /api/agent/payments?requestId=<talep adresi>` aynı gövdeyi ve işlem imzalarını döndürür. Kayıt açılmadan reddedilen talepler kasa sahibine İşlemlerim ekranında gösterilir (`GET /api/agent/rejections?vault=`; bellek içi, sunucu yeniden başlayınca silinir).
+## Team
 
-### Receipt durumları ve nedenleri
+- **Alpar** — Product Lead & Developer
+- **Burak Yıldırım** — Developer
+- **Nisanur Coşkun** — Developer
+- **Beyza Alay** — Analyst & Tester
 
-`status`: `pending_owner` (0), `paid` (1), `rejected` (2), `expired` (3). `reason`: `none`, `expired`, `agent_inactive`, `agent_payments_stopped`, `zero_amount`, `denylisted_recipient`, `over_transfer_limit`, `over_daily_limit`, `over_total_limit`, `insufficient_vault_balance`, `awaiting_owner_approval`, `owner_rejected`. Bir işlemin zincirde onaylanması ödemenin yapıldığı anlamına gelmez.
+Built for Dev3pack Türkiye Demo Day, İstanbul. Pre-hackathon code: none declared; the full commit history is public.
 
-## Agent CLI
+## License
 
-```bash
-cd smart-contract
-VAULTGUARD_NETWORK=devnet VAULTGUARD_PROGRAM_ID=<id> VAULTGUARD_API_URL=https://<app> \
-  node scripts/submit-agent-payment.cjs .keys/odeme-agent.json <kasa> <alıcı> <micro-USDC> <nonce> "<etiket>"
-```
-
-Çıkış kodları: `0` ödendi · `10` sahip onayı bekliyor · `11` sonuç henüz bilinmiyor · `20` reddedildi · `21` süresi doldu · `30` geçersiz istek · `31` yapılandırma · `40` RPC/API erişilemiyor. Aynı nonce ile yeniden çalıştırmak güvenlidir: kayıt varsa yalnızca raporlanır. Anahtar ve işlem içeriği hiçbir zaman yazdırılmaz. `scripts/demo-agent.cjs` üç adımlı bir demo çalıştırır.
-
-## Testler
-
-| Komut | Kapsam | Sonuç (CI, `validator.yml` ve `checks.yml`) |
-| --- | --- | --- |
-| `cd frontend && npm run typecheck && npx eslint src && npm test` | Tip, lint; demo politika, uyarılar, cüzdan imzası, API rotaları, yapılandırma, bekleyen işlem kurtarma, işlem boyutu, ret günlüğü, Privacy Lab | 63/63 geçti, lint temiz |
-| `npx next build` (demo ve Devnet ayarlarıyla) | Production build | İkisi de geçti |
-| `npm audit --audit-level=high` (frontend, smart-contract) | Bağımlılık açıkları | 0 açık |
-| `cargo fmt --check`, `cargo test --locked -p agentvault`, clippy | Rust biçim, 12 birim testi, doğruluk/şüpheli lint’ler | Geçti |
-| `cargo audit` | RustSec | 0 açık; 3 bilinen uyarı (`bincode`, `libsecp256k1`, `rand`) |
-| `cd smart-contract && npm run test:unit` | Agent CLI (çevrimdışı) | 7/7 geçti |
-| `docker/build.sh` | SBF derlemesi (platform-tools v1.52) + IDL | Geçti; derlenen IDL frontend IDL’iyle aynı |
-| `docker/local-test.sh` | Tek kullanımlık validator: vault, firewall, uç durumlar | 17/17 alt test geçti |
-| `node smart-contract/scripts/check-program-id.cjs` | Program ID / IDL tutarlılığı | Geçti |
-
-Gerçek API → receipt → GET zinciri ve Phantom/Solflare akışları Devnet duman testinde elle doğrulanacak; API rota testleri gerçek imzalı işlemlerle sahte RPC üzerinde çalışır.
-
-Model içeren bir agent çalıştırıcısı bu repoda olmadığı için model düzeyinde prompt injection testi yapılmamıştır; etiketin ve API metninin kontrat kararına katılmadığı test edilmiştir.
-
-## Bilinen sınırlamalar
-
-- Bağımsız güvenlik denetimi yok; Mainnet’e dağıtılmadı.
-- Günlük dönem Türkiye saatine (UTC+3) sabittir.
-- Bildirimler uygulama içi ve uygulama bir sekmede açıkken tarayıcı bildirimidir; e-posta/push yok.
-- Kasa hareketleri geçmişi kasa adresinin son 15 işlemini tarar; daha eskisi için explorer bağlantısı verilir. Agent ödeme kayıtlarının tamamı zincirden okunur.
-- İstek sınırlama ve ret günlüğü sunucu örneğinin belleğindedir.
-- RustSec: `bincode`, `libsecp256k1`, `rand` uyarıları Anchor/Solana bağımlılık zinciriyle birlikte yükseltilmelidir; rastgele pin yapılmadı.
-
-## Mainnet ön koşulları
-
-Bağımsız sözleşme denetimi, ekip çoklu imza yükseltme yetkisi, üretim mint ve program yapılandırması, kalıcı ve dağıtık istek sınırlama, kalıcı ret/denetim kayıtları, yük testi ve olay müdahale planı.
-
-## Helius Privacy
-
-Gerçek durum: **entegre edilmedi, varsayılan olarak kapalı.** `VAULTGUARD_PRIVACY_LAB=devnet` yalnızca bir durum sayfası (`/privacy-lab`) ve test edilebilir bir uyarlayıcı arayüzü açar; tüm işlemler `not_integrated` döner. Helius belgelerine göre Privacy Rings tutar ve varlığı gizler, gönderen ve alıcı açık kalır; SDK (`@heliuslabs/spr`) alfa sürümdedir ve `@solana/kit` 8 üzerine kuruludur. VaultGuard ödeme kayıtları alıcı, tutar ve etiketi açık saklar; bu yüzden hiçbir VaultGuard ödemesi gizli değildir.
-
-## Hackathon demo akışı
-
-1. Kasa oluştur (Param). 2. Test USDC yatır. 3. Agent kaydet (Asistanlarım). 4. Kuralları belirle (Güvenliğim). 5. `demo-agent.cjs` ile izinli ödeme. 6. Liste dışı talep Onaylarım’a düşer. 7. Yasaklı alıcı veya limit ihlali. 8. Beş ihlalle askıya alma. 9. Yeniden etkinleştirme. 10. Acil durdurma. 11. Durdurmadayken sahibin kendi cüzdanına çekmesi. 12. İşlemlerim’de kayıtlar, nedenler ve explorer bağlantıları.
-
-Demo modu bu akışı tarayıcıda simüle eder ve öyle etiketlenir; zincir verisiyle karıştırılmaz.
+MIT, see [LICENSE](LICENSE).
