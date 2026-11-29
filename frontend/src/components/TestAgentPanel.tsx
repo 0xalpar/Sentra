@@ -108,7 +108,7 @@ export default function TestAgentPanel(props: Props) {
           const again = await send().catch(() => null);
           const answer = again ? await again.json().catch(() => ({})) as typeof body : null;
           if (answer?.ok && answer.status && answer.status !== 'verifying') { body = {...body, ...answer}; break; }
-          if (answer?.code === 'BLOCKHASH_EXPIRED') { body = {...body, ...answer, ok: false}; break; }
+          if (answer?.code && answer.code !== 'RPC_UNAVAILABLE' && answer.code !== 'RATE_LIMITED') { body = {...body, ...answer, ok: false}; break; }
         }
       }
       const reason = body.reason ? reasonText[REASON_CODES.indexOf(body.reason)] ?? body.reason : '';
