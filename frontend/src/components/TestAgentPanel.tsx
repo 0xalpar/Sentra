@@ -91,7 +91,9 @@ export default function TestAgentPanel(props: Props) {
       const block = await c.getLatestBlockhash('confirmed');
       const tx = new Transaction({feePayer: key.publicKey, ...block}).add(instruction);
       tx.sign(key);
-      const response = await fetch('/api/agent/payments', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({transaction: Buffer.from(tx.serialize()).toString('base64')})});
+      const payload = JSON.stringify({transaction: Buffer.from(tx.serialize()).toString('base64')});
+      const send = () => fetch('/api/agent/payments', {method: 'POST', headers: {'content-type': 'application/json'}, body: payload});
+      const response = await send();
       let body = await response.json().catch(() => ({})) as {ok?: boolean; status?: string; reason?: string; error?: string; code?: string; signature?: string; requestId?: string};
       // "verifying" means sent but not readable yet: ask again until the receipt appears (about a minute).
       const requestId = body.requestId;
@@ -100,10 +102,19 @@ export default function TestAgentPanel(props: Props) {
         await new Promise(r => setTimeout(r, 3000));
         const poll = await fetch('/api/agent/payments?requestId=' + encodeURIComponent(requestId), {cache: 'no-store'}).catch(() => null);
         if (poll?.ok) { body = {...body, ...(await poll.json().catch(() => ({})))}; break; }
+        // The public RPC sometimes drops transactions. Re-sending the same signed bytes is safe
+        // (the API answers from chain if the receipt exists) and helps it land before the blockhash expires.
+        if (i % 3 === 2) {
+          const again = await send().catch(() => null);
+          const answer = again ? await again.json().catch(() => ({})) as typeof body : null;
+          if (answer?.ok && answer.status && answer.status !== 'verifying') { body = {...body, ...answer}; break; }
+          if (answer?.code === 'BLOCKHASH_EXPIRED') { body = {...body, ...answer, ok: false}; break; }
+        }
       }
       const reason = body.reason ? reasonText[REASON_CODES.indexOf(body.reason)] ?? body.reason : '';
       const signature = body.signature;
-      if (body.ok && body.status) setResult({text: `${formatUnits(BigInt(value.toString()))} test USDC → ${STATUS_TEXT[body.status] ?? body.status}${reason && body.status !== 'paid' ? ' · ' + reason : ''}`, signature});
+      if (body.ok && body.status === 'verifying') setResult({text: `${formatUnits(BigInt(value.toString()))} test USDC → not on chain yet. The Devnet RPC may have dropped it; press Open request again (a new nonce is used, nothing is paid twice).`, signature});
+      else if (body.ok && body.status) setResult({text: `${formatUnits(BigInt(value.toString()))} test USDC → ${STATUS_TEXT[body.status] ?? body.status}${reason && body.status !== 'paid' ? ' · ' + reason : ''}`, signature});
       else setResult({text: `Request failed: ${body.code ?? response.status}${body.error ? ' · ' + body.error : ''}`, signature});
     } catch (e) {
       setResult({text: rpcErrorText(e, 'Request failed.')});
