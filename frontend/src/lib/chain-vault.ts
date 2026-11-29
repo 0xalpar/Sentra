@@ -43,9 +43,14 @@ export async function vaultTransfer(c: Connection, owner: PublicKey, vault: Publ
 export async function vaultMovements(c: Connection, owner: PublicKey, vault: PublicKey) {
   const parser = new EventParser(configuredProgramId(),chainProgram(c).coder);
   const signatures = await c.getSignaturesForAddress(vault,{limit:15},'confirmed');
-  const successful = signatures.filter(row=>!row.err);
+  const successful = signatures.filter(row=>!row.err).slice(0,10);
   if (!successful.length) return [];
-  const transactions = await c.getTransactions(successful.map(row=>row.signature),{commitment:'confirmed',maxSupportedTransactionVersion:0});
+  // One request at a time: the public Devnet RPC rejects a 15-transaction batch with 429.
+  // A transaction that still cannot be read is skipped instead of failing the whole list.
+  const transactions = [];
+  for (const row of successful) {
+    transactions.push(await c.getTransaction(row.signature,{commitment:'confirmed',maxSupportedTransactionVersion:0}).catch(()=>null));
+  }
   return transactions.flatMap((tx,index)=>{
     if (!tx?.meta?.logMessages || tx.meta.err) return [];
     const movements = [];

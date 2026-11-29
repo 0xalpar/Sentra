@@ -182,8 +182,8 @@ function OwnerVault() {
         <section className="adaptive-card adaptive-stack">
           <h2 className="adaptive-section-heading">Recent vault activity</h2>
           {!history || history.vault!==address ? <p>Loading activity…</p> : history.error ? <p role="alert">{history.error}</p> : <>
-            <p className="adaptive-small">Only the vault’s last 15 transactions are scanned; for older activity open the vault in the explorer: <a href={explorerUrl('address',vault.address,config)} target="_blank" rel="noreferrer">explorer</a>.</p>
-            {history.rows?.length===0 && <p>No vault activity in the last 15 transactions.</p>}
+            <p className="adaptive-small">Only the vault’s last 10 transactions are scanned; for older activity open the vault in the explorer: <a href={explorerUrl('address',vault.address,config)} target="_blank" rel="noreferrer">explorer</a>.</p>
+            {history.rows?.length===0 && <p>No vault activity in the last 10 transactions.</p>}
             {history.rows?.map((row,i)=><article key={row.signature+i} className="adaptive-card-soft adaptive-stack">
               <strong>{row.label}{row.amount!==undefined && !preferences.hideBalance?' · '+formatUnits(BigInt(row.amount))+' test USDC':''}</strong>
               {row.time && <p>{new Date(row.time*1000).toLocaleString('en-US',{timeZone:'Europe/Istanbul'})}</p>}
